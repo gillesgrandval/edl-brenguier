@@ -952,3 +952,23 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .ligne-import-biblio { padding: 8px 0; border-bottom: 1px solid var(--trait); }
 .lien-prix { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--principal); text-decoration: underline; cursor: pointer; }
 .lien-carte { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+.grille-taux { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+
+/* --- Réparations : trois montants, vérification, détail, facture --- */
+.chiffrage-total { flex-wrap: wrap; }
+.trois-montants { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; width: 100%; padding-top: 10px; border-top: 1px solid var(--trait); }
+.trois-montants > span { display: flex; flex-direction: column; font-weight: 700; color: var(--principal); }
+.trois-montants small { font-weight: 400; color: var(--texte-doux); font-size: 12px; }
+.ligne-trois-montants { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 13px; }
+.ligne-trois-montants strong { color: var(--texte); }
+.facture-badge { display: inline-flex; align-items: center; gap: 4px; color: var(--etat-neuf); font-weight: 700; }
+.ligne-chiffrage-outils { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--trait); }
+.ligne-chiffrage-outils .lien-prix { display: inline-flex; align-items: center; gap: 4px; }
+.part-verifiee { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--alerte-texte); cursor: pointer; }
+.part-verifiee input { width: 20px; height: 20px; }
+.part-verifiee-ok { color: var(--etat-neuf); }
+.ligne-detail { margin-top: 8px; padding: 10px; background: var(--fond); border-radius: 10px; }
+.liste-reparations { list-style: none; padding: 0; margin: 0 0 10px; }
+.liste-reparations li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--trait); }
+.liste-reparations li:last-child { border-bottom: 0; }
+.chiffrage-total > .trois-montants { display: grid; flex-direction: row; order: 3; }

@@ -18,9 +18,9 @@
    ------------------------------------------------------------------ */
 
 import { comparer, type LigneComparatif } from '../db/sortie'
-import type { Edl, Element, Etat, LigneChiffrage } from '../db/types'
+import type { DetailCout, Edl, Element, Etat, LigneChiffrage } from '../db/types'
 import { GRILLE_VETUSTE, type CategorieVetuste, type LigneGrille } from '../modeles/vetuste'
-import { BIBLIOTHEQUE, ouvrage, type Ouvrage } from './bibliotheque'
+import { BIBLIOTHEQUE, TAUX_HORAIRES_DEFAUT, ouvrage, type Ouvrage } from './bibliotheque'
 
 type Chercher = (id: string) => Ouvrage
 
@@ -59,7 +59,9 @@ const surface = (modele: string) => SURFACES[modele] ?? { murs: 15, plafond: 8, 
 let compteur = 0
 const nouvelIdLigne = () => `l${Date.now().toString(36)}${(compteur++).toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
-function ligne(o: Ouvrage, piece: string, quantite: number, partVetuste: number, extra: Partial<LigneChiffrage> = {}): LigneChiffrage {
+/** Ligne de chiffrage depuis un ouvrage de la bibliothèque (avec sa décomposition s'il en a une). */
+export function ligneDepuisOuvrage(o: Ouvrage, piece: string, quantite: number, partVetuste: number, taux: Record<string, number> = TAUX_HORAIRES_DEFAUT, extra: Partial<LigneChiffrage> = {}): LigneChiffrage {
+  const d = o.decomposition
   return {
     id: nouvelIdLigne(),
     piece,
@@ -73,6 +75,7 @@ function ligne(o: Ouvrage, piece: string, quantite: number, partVetuste: number,
     inclus: true,
     origine: 'proposition',
     ...(o.prixHT === 0 ? { note: 'Montant à chiffrer (devis)' } : {}),
+    ...(d ? { detail: { fournitures: d.fournitures, heures: d.heures, metier: d.metier, tauxHoraire: taux[d.metier] ?? 0 } } : {}),
     ...extra,
   }
 }
@@ -85,7 +88,9 @@ function ouvragesDegradation(O: Chercher, el: Element, t: string, modele: string
   if (/^murs?\b|\bmurs?\b/.test(t) && el.categorie === 'revetement')
     return [{ o: O(!abime ? 'lessivage-mur' : grave ? 'peinture-mur-refection' : 'peinture-mur'), q: s.murs, estimee: true }]
   if (/plafond/.test(t) && el.categorie === 'revetement') return [{ o: O(abime ? 'peinture-plafond' : 'lessivage-plafond'), q: s.plafond, estimee: true }]
-  if (/^sol\b|plinthe/.test(t)) return [{ o: O('sol-reparation'), q: 1 }]
+  if (/plinthe/.test(t)) return [{ o: O('plinthe-remplacement'), q: 1, estimee: true }]
+  if (/parquet/.test(t)) return [{ o: O('parquet-reparation'), q: s.sol, estimee: true }]
+  if (/^sol\b/.test(t)) return [{ o: O('sol-reparation'), q: 1 }]
   if (/poutre/.test(t)) return [{ o: O('poutre-accroc'), q: 1 }]
   if (/poignee/.test(t)) return [{ o: O(/fenetre|baie/.test(t) ? 'poignee-fenetre' : 'poignee-porte'), q: 1 }]
   if (/placard/.test(t)) return [{ o: O(/rayon|etagere/.test(t) ? 'eclat-placard' : 'porte-placard'), q: 1 }]
@@ -139,8 +144,11 @@ export function proposerChiffrage(
   grille: Record<CategorieVetuste, LigneGrille> = GRILLE_VETUSTE,
   /** Bibliothèque de prix (celle de l'appareil, prix retenus) ; par défaut, celle du code. */
   biblio: Ouvrage[] = BIBLIOTHEQUE,
+  /** Coûts horaires par métier, pour décomposer les ouvrages qui le sont. */
+  taux: Record<string, number> = TAUX_HORAIRES_DEFAUT,
 ): LigneChiffrage[] {
   const O: Chercher = (id) => ouvrage(id, biblio)
+  const ligne = (o: Ouvrage, piece: string, quantite: number, partVetuste: number, extra: Partial<LigneChiffrage> = {}) => ligneDepuisOuvrage(o, piece, quantite, partVetuste, taux, extra)
   const modeleDe = new Map(sortie.pieces.flatMap((p) => p.elements.map((e) => [e.id, p.modele] as const)))
   const lignes: LigneChiffrage[] = []
   let clim = false
@@ -200,9 +208,21 @@ export function proposerChiffrage(
 
 const arrondi = (n: number) => Math.round(n * 100) / 100
 
-export function montantsLigne(l: Pick<LigneChiffrage, 'quantite' | 'prixHT' | 'partLocataire' | 'tva'>) {
-  const ht = arrondi(l.quantite * l.prixHT * (l.partLocataire / 100))
-  return { ht, tva: arrondi((ht * l.tva) / 100), ttc: arrondi(ht * (1 + l.tva / 100)) }
+/** Prix unitaire HT d'après la décomposition (fournitures + main-d'œuvre). */
+export const prixUnitaireDetail = (d: Pick<DetailCout, 'fournitures' | 'heures' | 'tauxHoraire'>) => arrondi(d.fournitures + d.heures * d.tauxHoraire)
+
+/** Frais fixes de la ligne (déplacement, autres frais). */
+export const fraisFixes = (l: Pick<LigneChiffrage, 'detail'>) => (l.detail?.deplacement ?? 0) + (l.detail?.autresFrais ?? 0)
+
+/**
+ * Les trois montants d'une ligne (HT) :
+ * coût brut estimé → abattement (vétusté, usure normale) → part imputable au locataire.
+ */
+export function montantsLigne(l: Pick<LigneChiffrage, 'quantite' | 'prixHT' | 'partLocataire' | 'tva'> & Partial<Pick<LigneChiffrage, 'detail'>>) {
+  const brutExact = l.quantite * l.prixHT + fraisFixes(l)
+  const brut = arrondi(brutExact)
+  const ht = arrondi(brutExact * (l.partLocataire / 100))
+  return { brut, abattement: arrondi(brut - ht), ht, tva: arrondi((ht * l.tva) / 100), ttc: arrondi(ht * (1 + l.tva / 100)), brutTTC: arrondi(brut * (1 + l.tva / 100)) }
 }
 
 export function totaux(lignes: LigneChiffrage[]) {
@@ -219,5 +239,24 @@ export function totaux(lignes: LigneChiffrage[]) {
   }
   const tvas = [...parTva].sort((a, b) => a[0] - b[0]).map(([taux, v]) => ({ taux, base: arrondi(v.base), tva: arrondi(v.tva) }))
   const ttc = arrondi(ht + tvas.reduce((s, v) => s + v.tva, 0))
-  return { ht: arrondi(ht), tvas, ttc, aChiffrer: comptees.filter((l) => l.prixHT === 0).length }
+  const somme = (f: (l: LigneChiffrage) => number, liste = comptees) => arrondi(liste.reduce((s, l) => s + f(l), 0))
+  const facturees = comptees.filter((l) => l.facture)
+  return {
+    ht: arrondi(ht),
+    tvas,
+    ttc,
+    aChiffrer: comptees.filter((l) => l.prixHT === 0 && !fraisFixes(l)).length,
+    /** Coût brut estimé (avant abattement), HT et TTC. */
+    brutHT: somme((l) => montantsLigne(l).brut),
+    brutTTC: somme((l) => montantsLigne(l).brutTTC),
+    /** Abattement (vétusté, usure normale), HT. */
+    abattementHT: somme((l) => montantsLigne(l).abattement),
+    /** Lignes comptées dont la part du locataire n'a pas encore été vérifiée. */
+    nonVerifiees: comptees.filter((l) => !l.partVerifiee).length,
+    /** Dépenses réellement facturées (HT, TTC) et estimation correspondante. */
+    factures: facturees.length,
+    factureHT: somme((l) => l.facture!.montantHT, facturees),
+    factureTTC: somme((l) => l.facture!.montantHT * (1 + (l.facture!.tva ?? l.tva) / 100), facturees),
+    estimeFactureHT: somme((l) => montantsLigne(l).brut, facturees),
+  }
 }

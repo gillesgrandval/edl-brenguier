@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, BookOpen, Check, Download, FileSpreadsheet, Loader2, Plus, RotateCcw, Search, Share2, Trash2 } from 'lucide-react'
 import { db } from '../db/base'
-import { changerPrixUtilise, enregistrerOuvrages, nouveauCode, prixPratiques, retablirOuSupprimer, useBibliotheque, type PrixPratique } from '../db/bibliotheque'
-import { BIBLIOTHEQUE, CATEGORIES, LIBELLE_UNITE, UNITES, prixRetenu, type Ouvrage, type PrixUtilise } from '../chiffrage/bibliotheque'
+import { changerPrixUtilise, enregistrerOuvrages, majTauxHoraire, nouveauCode, prixPratiques, retablirOuSupprimer, useBibliotheque, type PrixPratique } from '../db/bibliotheque'
+import { BIBLIOTHEQUE, CATEGORIES, LIBELLE_UNITE, TAUX_HORAIRES_DEFAUT, UNITES, prixDecomposition, prixRetenu, type Ouvrage, type PrixUtilise } from '../chiffrage/bibliotheque'
 import { analyserImport, exporterBibliotheque, lireNombre, type AnalyseImport } from '../chiffrage/excelBibliotheque'
 import { formatDate } from '../libelles'
 import { Badge, Confirmation, Section } from '../components/ui'
@@ -61,8 +61,12 @@ export default function BibliothequePrix() {
         </div>
       </Section>
 
+      <Section titre="Coûts horaires de main-d'œuvre (HT)">
+        <TauxHoraires taux={biblio.tauxHoraires} />
+      </Section>
+
       <Section titre="Excel">
-        <ExcelBibliotheque ouvrages={biblio.ouvrages} />
+        <ExcelBibliotheque ouvrages={biblio.ouvrages} taux={biblio.tauxHoraires} />
       </Section>
 
       <Section
@@ -116,6 +120,7 @@ export default function BibliothequePrix() {
           modifie={biblio.modifies.has(edition.o.id)}
           pratique={pratiques.get(edition.o.id)}
           codes={biblio.ouvrages.map((o) => o.id)}
+          taux={biblio.tauxHoraires}
           onFermer={() => setEdition(null)}
         />
       )}
@@ -180,11 +185,17 @@ function LigneOuvrage({ o, modifie, pratique, mode, onOuvrir }: { o: Ouvrage; mo
   )
 }
 
-function EditionOuvrage(props: { initial: Ouvrage; nouveau: boolean; modifie: boolean; pratique?: PrixPratique; codes: string[]; onFermer: () => void }) {
+function EditionOuvrage(props: { initial: Ouvrage; nouveau: boolean; modifie: boolean; pratique?: PrixPratique; codes: string[]; taux: Record<string, number>; onFermer: () => void }) {
   const [o, setO] = useState<Ouvrage>(props.initial)
   const [prix, setPrix] = useState(props.initial.prixHT ? String(props.initial.prixHT).replace('.', ',') : '')
   const [reel, setReel] = useState(props.initial.prixReel ? String(props.initial.prixReel).replace('.', ',') : '')
   const [confirmer, setConfirmer] = useState(false)
+  const [decomposer, setDecomposer] = useState(!!props.initial.decomposition)
+  const [fournitures, setFournitures] = useState(props.initial.decomposition ? String(props.initial.decomposition.fournitures).replace('.', ',') : '')
+  const [heures, setHeures] = useState(props.initial.decomposition ? String(props.initial.decomposition.heures).replace('.', ',') : '')
+  const [metier, setMetier] = useState(props.initial.decomposition?.metier ?? Object.keys(props.taux)[0])
+  const decomposition = decomposer ? { fournitures: Math.max(0, lireNombre(fournitures) ?? 0), heures: Math.max(0, lireNombre(heures) ?? 0), metier } : undefined
+  const prixCalcule = decomposition ? prixDecomposition(decomposition, props.taux) : undefined
   const defaut = BIBLIOTHEQUE.find((d) => d.id === o.id)
   const ref = useRef<HTMLDialogElement>(null)
   const ouvrir = (d: HTMLDialogElement | null) => {
@@ -195,7 +206,7 @@ function EditionOuvrage(props: { initial: Ouvrage; nouveau: boolean; modifie: bo
   const valide = o.designation.trim().length > 2
 
   async function enregistrer() {
-    const p = lireNombre(prix) ?? 0
+    const p = prixCalcule ?? lireNombre(prix) ?? 0
     const r = lireNombre(reel)
     const final: Ouvrage = {
       ...o,
@@ -208,6 +219,7 @@ function EditionOuvrage(props: { initial: Ouvrage; nouveau: boolean; modifie: bo
       prixReelSource: r && r > 0 ? o.prixReelSource?.trim() || undefined : undefined,
       marche: o.marche?.trim() || undefined,
       source: o.source.trim() || 'Saisie manuelle',
+      decomposition,
     }
     await enregistrerOuvrages([final])
     props.onFermer()
@@ -241,8 +253,14 @@ function EditionOuvrage(props: { initial: Ouvrage; nouveau: boolean; modifie: bo
           </select>
         </label>
         <label className="champ">
-          <span className="champ-label">Prix HT de référence (€) — vide = sur devis</span>
-          <input className="saisie" inputMode="decimal" value={prix} onChange={(e) => setPrix(e.target.value)} />
+          <span className="champ-label">{prixCalcule !== undefined ? 'Prix HT de référence (€) — calculé' : 'Prix HT de référence (€) — vide = sur devis'}</span>
+          <input
+            className="saisie"
+            inputMode="decimal"
+            value={prixCalcule !== undefined ? String(prixCalcule).replace('.', ',') : prix}
+            disabled={prixCalcule !== undefined}
+            onChange={(e) => setPrix(e.target.value)}
+          />
         </label>
         <label className="champ">
           <span className="champ-label">Source du prix de référence</span>
@@ -267,6 +285,36 @@ function EditionOuvrage(props: { initial: Ouvrage; nouveau: boolean; modifie: bo
         <input type="checkbox" checked={o.vetuste} onChange={(e) => champ('vetuste', e.target.checked)} />
         <span>Appliquer la vétusté (remplacement, remise en peinture) — sinon le locataire paie 100 % (nettoyage, petite réparation)</span>
       </label>
+
+      <label className="choix-radio">
+        <input type="checkbox" checked={decomposer} onChange={(e) => setDecomposer(e.target.checked)} />
+        <span>Décomposer le prix : fournitures + temps de main-d'œuvre × coût horaire du métier</span>
+      </label>
+      {decomposer && (
+        <div className="grille">
+          <label className="champ">
+            <span className="champ-label">Fournitures HT par {o.unite} (€)</span>
+            <input className="saisie" inputMode="decimal" value={fournitures} onChange={(e) => setFournitures(e.target.value)} />
+          </label>
+          <label className="champ">
+            <span className="champ-label">Main-d'œuvre par {o.unite} (heures)</span>
+            <input className="saisie" inputMode="decimal" value={heures} onChange={(e) => setHeures(e.target.value)} placeholder="ex. 0,25" />
+          </label>
+          <label className="champ">
+            <span className="champ-label">Métier</span>
+            <select className="saisie" value={metier} onChange={(e) => setMetier(e.target.value)}>
+              {Object.entries(props.taux).map(([m, t]) => (
+                <option key={m} value={m}>
+                  {m} — {euros(t)}/h
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="texte-doux" style={{ gridColumn: '1 / -1', margin: 0 }}>
+            Prix unitaire : {euros(decomposition!.fournitures)} + {String(decomposition!.heures).replace('.', ',')} h × {euros(props.taux[metier] ?? 0)} = <strong>{euros(prixCalcule!)} HT</strong>. Il suit le coût horaire du métier.
+          </p>
+        </div>
+      )}
 
       <h3 className="sous-titre-biblio">Prix réel constaté</h3>
       <div className="grille">
@@ -336,7 +384,7 @@ function EditionOuvrage(props: { initial: Ouvrage; nouveau: boolean; modifie: bo
   )
 }
 
-function ExcelBibliotheque({ ouvrages }: { ouvrages: Ouvrage[] }) {
+function ExcelBibliotheque({ ouvrages, taux }: { ouvrages: Ouvrage[]; taux: Record<string, number> }) {
   const entree = useRef<HTMLInputElement>(null)
   const [enCours, setEnCours] = useState<'export' | 'import' | null>(null)
   const [fichier, setFichier] = useState<{ blob: Blob; url: string; nom: string } | null>(null)
@@ -366,8 +414,8 @@ function ExcelBibliotheque({ ouvrages }: { ouvrages: Ouvrage[] }) {
     try {
       const { default: readXlsxFile } = await import('read-excel-file/browser')
       const feuilles = await readXlsxFile(f)
-      const feuille = feuilles.find((s) => analyserImport(s.data as unknown[][], ouvrages, nouveauCode).erreur === undefined) ?? feuilles[0]
-      const a = analyserImport((feuille?.data ?? []) as unknown[][], ouvrages, nouveauCode)
+      const feuille = feuilles.find((s) => analyserImport(s.data as unknown[][], ouvrages, nouveauCode, taux).erreur === undefined) ?? feuilles[0]
+      const a = analyserImport((feuille?.data ?? []) as unknown[][], ouvrages, nouveauCode, taux)
       if (a.erreur) throw new Error(a.erreur)
       setAnalyse({ ...a, nom: f.name })
     } catch (e) {
@@ -461,6 +509,55 @@ function ExcelBibliotheque({ ouvrages }: { ouvrages: Ouvrage[] }) {
           </div>
         </dialog>
       )}
+    </div>
+  )
+}
+
+/** Coûts horaires HT par métier : servent aux ouvrages décomposés et au détail des lignes de chiffrage. */
+function TauxHoraires({ taux }: { taux: Record<string, number> }) {
+  const [nouveau, setNouveau] = useState('')
+  return (
+    <div className="carte rubrique-carte">
+      <div className="grille-taux">
+        {Object.entries(taux).map(([m, t]) => (
+          <label key={m} className="champ">
+            <span className="champ-label">
+              {m}
+              {!(m in TAUX_HORAIRES_DEFAUT) && (
+                <button className="lien-prix" style={{ marginLeft: 8 }} onClick={(e) => (e.preventDefault(), void majTauxHoraire(m, null))}>
+                  retirer
+                </button>
+              )}
+            </span>
+            <input
+              key={t}
+              className="saisie"
+              inputMode="decimal"
+              defaultValue={String(t).replace('.', ',')}
+              onBlur={(e) => {
+                const n = lireNombre(e.target.value)
+                if (n !== undefined && n >= 0 && n !== t) void majTauxHoraire(m, n)
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      <div className="rapport-actions" style={{ marginTop: 8 }}>
+        <input className="saisie" style={{ flex: 1 }} value={nouveau} onChange={(e) => setNouveau(e.target.value)} placeholder="Autre métier (ex. Vitrier)" />
+        <button
+          className="bouton bouton-discret"
+          disabled={!nouveau.trim() || nouveau.trim() in taux}
+          onClick={() => {
+            void majTauxHoraire(nouveau.trim(), 45)
+            setNouveau('')
+          }}
+        >
+          <Plus size={20} /> Ajouter
+        </button>
+      </div>
+      <p className="texte-doux" style={{ marginBottom: 0 }}>
+        € HT de l'heure. Les valeurs de départ sont des repères : remplacez-les par les taux de vos entreprises. Elles servent aux ouvrages décomposés et au détail des lignes de chiffrage.
+      </p>
     </div>
   )
 }

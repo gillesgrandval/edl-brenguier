@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, BookOpen, Calculator, Check, Download, ExternalLink, FileText, Loader2, Plus, RefreshCw, Share2, Trash2, Undo2 } from 'lucide-react'
-import { db, nouvelId } from '../db/base'
-import { chiffrable, chiffrageDe, dureeOccupation, majChiffrage, regenererProposition } from '../db/chiffrage'
-import { montantsLigne, totaux } from '../chiffrage/proposition'
-import { prixRetenu, type Ouvrage } from '../chiffrage/bibliotheque'
+import { ArrowLeft, BookOpen, Calculator, Check, CheckCheck, ChevronDown, ChevronUp, Download, ExternalLink, FileSpreadsheet, FileText, Loader2, Plus, Receipt, RefreshCw, Share2, ShieldCheck, Trash2, Undo2 } from 'lucide-react'
+import { db } from '../db/base'
+import { chiffrable, chiffrageDe, dureeOccupation, grilleDe, majChiffrage, regenererProposition } from '../db/chiffrage'
+import { fraisFixes, montantsLigne, prixUnitaireDetail, totaux } from '../chiffrage/proposition'
+import type { Ouvrage } from '../chiffrage/bibliotheque'
 import { noterPrixReel, useBibliotheque } from '../db/bibliotheque'
 import type { Chiffrage as TChiffrage, Edl, LigneChiffrage } from '../db/types'
 import { formatDate } from '../libelles'
 import { Confirmation, Section } from '../components/ui'
 import Chargement from '../components/Chargement'
+import AjoutReparation from '../components/AjoutReparation'
 
 const euros = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })
 const lireNombre = (v: string) => {
@@ -31,6 +32,7 @@ export default function Chiffrage() {
   const entree = useLiveQuery(async () => (edl?.edlEntreeId ? ((await db.edls.get(edl.edlEntreeId)) ?? null) : null), [edl?.edlEntreeId])
   const [regenerer, setRegenerer] = useState(false)
   const [ajout, setAjout] = useState(false)
+  const [verifierTout, setVerifierTout] = useState(false)
   const biblio = useBibliotheque()
 
   // Première ouverture : la proposition est calculée et enregistrée.
@@ -89,6 +91,25 @@ export default function Chiffrage() {
             {euros(tot.ht)} HT{tot.tvas.map((v) => ` · TVA ${v.taux} % : ${euros(v.tva)}`).join('')}
           </span>
         </div>
+        <div className="trois-montants">
+          <span>
+            <small>Coût brut estimé</small>
+            {euros(tot.brutHT)} HT
+          </span>
+          <span>
+            <small>Abattement (vétusté, usure)</small>− {euros(tot.abattementHT)} HT
+          </span>
+          <span>
+            <small>Imputable au locataire</small>
+            {euros(tot.ht)} HT
+          </span>
+          {tot.factures > 0 && (
+            <span>
+              <small>Facturé ({tot.factures} ligne{tot.factures > 1 ? 's' : ''})</small>
+              {euros(tot.factureHT)} HT
+            </span>
+          )}
+        </div>
         <span className={`statut-rubrique ${c.statut === 'valide' ? 'statut-ok' : 'statut-alerte'}`}>
           {c.statut === 'valide' ? <Check size={15} /> : null} {c.statut === 'valide' ? `Validé le ${formatDate(c.valideLe!)}` : 'Proposition'}
         </span>
@@ -103,14 +124,14 @@ export default function Chiffrage() {
           {c.lignes
             .filter((l) => l.piece === p)
             .map((l) => (
-              <LigneEditable key={l.id} l={l} ouvrage={biblio.ouvrages.find((o) => o.id === l.ouvrageId)} reference={edl.reference} maj={(f) => majLigne(l.id, f)} supprimer={() => maj((x) => void (x.lignes = x.lignes.filter((y) => y.id !== l.id)))} />
+              <LigneEditable key={l.id} l={l} ouvrage={biblio.ouvrages.find((o) => o.id === l.ouvrageId)} taux={biblio.tauxHoraires} reference={edl.reference} maj={(f) => majLigne(l.id, f)} supprimer={() => maj((x) => void (x.lignes = x.lignes.filter((y) => y.id !== l.id)))} />
             ))}
         </Section>
       ))}
 
       <div className="actions-rapides" style={{ margin: '12px 0' }}>
         <button className="bouton bouton-discret" onClick={() => setAjout(true)}>
-          <Plus size={20} /> Ajouter un ouvrage
+          <Plus size={20} /> Ajouter une réparation
         </button>
         <button className="bouton bouton-discret" onClick={() => setRegenerer(true)}>
           <RefreshCw size={20} /> Refaire la proposition
@@ -130,12 +151,18 @@ export default function Chiffrage() {
                 inputMode="decimal"
                 defaultValue={c.montantNegocie !== undefined ? String(c.montantNegocie).replace('.', ',') : ''}
                 placeholder={tot.ttc.toLocaleString('fr-FR')}
-                onBlur={(e) => maj((x) => void (x.montantNegocie = e.target.value.trim() ? Math.round(lireNombre(e.target.value) * 100) / 100 : undefined))}
+                onBlur={(e) => {
+                  const v = e.target.value.trim()
+                  maj((x) => void (x.montantNegocie = v ? Math.round(lireNombre(v) * 100) / 100 : undefined))
+                }}
               />
             </label>
             <label className="champ">
               <span className="champ-label">Motif / accord</span>
-              <input className="saisie" defaultValue={c.motifNegociation ?? ''} placeholder="ex. geste commercial, accord du 12/12…" onBlur={(e) => maj((x) => void (x.motifNegociation = e.target.value.trim() || undefined))} />
+              <input className="saisie" defaultValue={c.motifNegociation ?? ''} placeholder="ex. geste commercial, accord du 12/12…" onBlur={(e) => {
+                const v = e.target.value.trim()
+                maj((x) => void (x.motifNegociation = v || undefined))
+              }} />
             </label>
           </div>
           <div className="actions-rapides" style={{ marginTop: 12 }}>
@@ -144,16 +171,29 @@ export default function Chiffrage() {
                 <Undo2 size={20} /> Repasser en proposition
               </button>
             ) : (
-              <button className="bouton bouton-principal" onClick={() => maj((x) => ((x.statut = 'valide'), (x.valideLe = new Date().toISOString())))}>
-                <Check size={20} /> Valider le chiffrage
-              </button>
+              <>
+                {tot.nonVerifiees > 0 && (
+                  <button className="bouton bouton-discret" onClick={() => setVerifierTout(true)}>
+                    <CheckCheck size={20} /> {tot.nonVerifiees > 1 ? `Marquer les ${tot.nonVerifiees} parts comme vérifiées` : 'Marquer la part restante comme vérifiée'}
+                  </button>
+                )}
+                <button className="bouton bouton-principal" disabled={tot.nonVerifiees > 0} onClick={() => maj((x) => ((x.statut = 'valide'), (x.valideLe = new Date().toISOString())))}>
+                  <Check size={20} /> Valider le chiffrage
+                </button>
+              </>
             )}
           </div>
+          {c.statut !== 'valide' && tot.nonVerifiees > 0 && (
+            <p className="texte-doux" style={{ marginBottom: 0 }}>
+              Le montant imputable reste soumis à votre validation : vérifiez la part du locataire de chaque ligne (case « Part vérifiée ») au regard de l'état d'entrée, de l'usure normale, de la vétusté et des justificatifs. {tot.nonVerifiees} ligne(s) restent à vérifier.
+            </p>
+          )}
         </div>
       </Section>
 
-      <Section titre="Document">
+      <Section titre="Documents">
         <DocumentChiffrage edl={edl} chiffrage={c} dateEntree={dateEntree} source={source} />
+        <RapportRemiseEnEtat edl={edl} chiffrage={c} entree={entree} source={source} />
       </Section>
 
       <Confirmation
@@ -167,31 +207,66 @@ export default function Chiffrage() {
           await regenererProposition(edl)
         }}
       />
-      {ajout && (
-        <AjoutOuvrage
-          ouvrages={biblio.ouvrages.filter((o) => o.actif !== false).map((o) => ({ ...o, prixHT: prixRetenu(o, biblio.prixUtilise) }))}
-          pieces={[...new Set([...edl.pieces.map((p) => p.nom), 'Clés', 'Logement'])]}
-          onFermer={() => setAjout(false)}
-          onAjouter={(l) => {
-            maj((x) => void x.lignes.push(l))
-            setAjout(false)
-          }}
-        />
-      )}
+      {ajout && <AjoutReparation edl={edl} onFermer={() => setAjout(false)} />}
+      <Confirmation
+        ouvert={verifierTout}
+        titre="Marquer toutes les parts comme vérifiées ?"
+        message={<>Ne le faites qu'après avoir relu chaque ligne : quantité, prix, et part du locataire après vétusté. Toute modification ultérieure d'une ligne demandera une nouvelle vérification.</>}
+        libelleOk="Oui, j'ai tout vérifié"
+        onAnnuler={() => setVerifierTout(false)}
+        onOk={() => {
+          maj((x) => x.lignes.forEach((l) => void (l.inclus && (l.partVerifiee = true))))
+          setVerifierTout(false)
+        }}
+      />
     </div>
   )
 }
 
-function LigneEditable({ l, ouvrage, reference, maj, supprimer }: { l: LigneChiffrage; ouvrage?: Ouvrage; reference: string; maj: (f: (l: LigneChiffrage) => void) => void; supprimer: () => void }) {
+function LigneEditable({
+  l,
+  ouvrage,
+  taux,
+  reference,
+  maj,
+  supprimer,
+}: {
+  l: LigneChiffrage
+  ouvrage?: Ouvrage
+  taux: Record<string, number>
+  reference: string
+  maj: (f: (l: LigneChiffrage) => void) => void
+  supprimer: () => void
+}) {
   const m = montantsLigne(l)
+  const [detail, setDetail] = useState(false)
+  const [facture, setFacture] = useState(false)
+  // Toute modification du montant demande une nouvelle vérification de la part du locataire.
+  const modifier = (f: (x: LigneChiffrage) => void) =>
+    maj((x) => {
+      f(x)
+      delete x.partVerifiee
+    })
+  const majDetail = (f: (d: NonNullable<LigneChiffrage['detail']>) => void) =>
+    modifier((x) => {
+      if (!x.detail) return
+      f(x.detail)
+      x.prixHT = prixUnitaireDetail(x.detail)
+    })
   // Prix saisi différent de la bibliothèque : on propose de le retenir comme prix réel.
   const prixNouveau = !!ouvrage && l.prixHT > 0 && Math.abs(l.prixHT - ouvrage.prixHT) >= 0.01 && Math.abs(l.prixHT - (ouvrage.prixReel ?? -1)) >= 0.01
   return (
     <div className={`carte ligne-chiffrage ${l.inclus ? '' : 'ligne-chiffrage-exclue'}`}>
       <div className="ligne-chiffrage-haut">
-        <input type="checkbox" checked={l.inclus} onChange={(e) => maj((x) => void (x.inclus = e.target.checked))} aria-label="Compter cette ligne" />
+        <input type="checkbox" checked={l.inclus} onChange={(e) => {
+            const v = e.target.checked
+            maj((x) => void (x.inclus = v))
+          }} aria-label="Compter cette ligne" />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <input className="saisie saisie-designation" value={l.designation} onChange={(e) => maj((x) => void (x.designation = e.target.value))} aria-label="Désignation" />
+          <input className="saisie saisie-designation" value={l.designation} onChange={(e) => {
+              const v = e.target.value
+              maj((x) => void (x.designation = v))
+            }} aria-label="Désignation" />
           {l.motif && <div className="texte-doux ligne-chiffrage-motif">{l.motif}</div>}
           {prixNouveau && (
             <button className="lien-prix" onClick={() => void noterPrixReel(ouvrage!.id, l.prixHT, `Chiffrage ${reference}`)}>
@@ -212,90 +287,177 @@ function LigneEditable({ l, ouvrage, reference, maj, supprimer }: { l: LigneChif
         </button>
       </div>
       <div className="ligne-chiffrage-champs">
-        <Nombre libelle={`Quantité (${l.unite})`} valeur={l.quantite} alerte={l.quantiteEstimee} onChange={(v) => maj((x) => ((x.quantite = v), delete x.quantiteEstimee))} />
-        <Nombre libelle="Prix unitaire HT €" valeur={l.prixHT} alerte={l.prixHT === 0} onChange={(v) => maj((x) => void (x.prixHT = v))} />
-        <Nombre libelle="Part locataire %" valeur={l.partLocataire} onChange={(v) => maj((x) => void (x.partLocataire = Math.max(0, Math.min(100, v))))} />
+        <Nombre libelle={`Quantité (${l.unite})`} valeur={l.quantite} alerte={l.quantiteEstimee} onChange={(v) => modifier((x) => ((x.quantite = v), delete x.quantiteEstimee))} />
+        <Nombre libelle={l.detail ? 'Prix unitaire HT € (calculé)' : 'Prix unitaire HT €'} valeur={l.prixHT} alerte={l.prixHT === 0 && !fraisFixes(l)} desactive={!!l.detail} onChange={(v) => modifier((x) => void (x.prixHT = v))} />
+        <Nombre libelle="Part locataire %" valeur={l.partLocataire} onChange={(v) => modifier((x) => void (x.partLocataire = Math.max(0, Math.min(100, v))))} />
         <label className="champ">
           <span className="champ-label">TVA</span>
-          <select className="saisie" value={l.tva} onChange={(e) => maj((x) => void (x.tva = Number(e.target.value)))}>
+          <select className="saisie" value={l.tva} onChange={(e) => {
+              const v = Number(e.target.value)
+              modifier((x) => void (x.tva = v))
+            }}>
             <option value={10}>10 %</option>
             <option value={20}>20 %</option>
+            <option value={5.5}>5,5 %</option>
             <option value={0}>0 %</option>
           </select>
         </label>
       </div>
+      <div className="ligne-trois-montants texte-doux">
+        <span>
+          Brut <strong>{euros(m.brut)}</strong>
+        </span>
+        <span>
+          Abattement <strong>− {euros(m.abattement)}</strong>
+        </span>
+        <span>
+          Imputable <strong>{euros(m.ht)} HT</strong>
+        </span>
+        {l.facture && (
+          <span className="facture-badge">
+            <Receipt size={14} /> Facturé {euros(l.facture.montantHT)} HT
+          </span>
+        )}
+      </div>
+      <div className="ligne-chiffrage-outils">
+        <label className={`part-verifiee ${l.partVerifiee ? 'part-verifiee-ok' : ''}`}>
+          <input type="checkbox" checked={!!l.partVerifiee} onChange={(e) => {
+              const v = e.target.checked
+              maj((x) => void (v ? (x.partVerifiee = true) : delete x.partVerifiee))
+            }} />
+          <ShieldCheck size={16} /> Part vérifiée
+        </label>
+        <button className="lien-prix" onClick={() => setDetail(!detail)}>
+          {detail ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Fournitures et main-d'œuvre
+        </button>
+        <button className="lien-prix" onClick={() => setFacture(!facture)}>
+          <Receipt size={14} /> {l.facture ? 'Facture' : 'Saisir la facture'}
+        </button>
+      </div>
+
+      {detail && (
+        <div className="ligne-detail">
+          {!l.detail ? (
+            <button
+              className="bouton bouton-discret bouton-petit"
+              onClick={() =>
+                modifier((x) => {
+                  const metier = Object.keys(taux)[0]
+                  // Point de départ : tout le prix actuel en fournitures, à répartir.
+                  x.detail = { fournitures: x.prixHT, heures: 0, metier, tauxHoraire: taux[metier] ?? 0 }
+                })
+              }
+            >
+              Décomposer ce prix
+            </button>
+          ) : (
+            <>
+              <div className="ligne-chiffrage-champs">
+                <Nombre libelle={`Fournitures HT / ${l.unite}`} valeur={l.detail.fournitures} onChange={(v) => majDetail((d) => void (d.fournitures = Math.max(0, v)))} />
+                <Nombre libelle={`Heures / ${l.unite}`} valeur={l.detail.heures} onChange={(v) => majDetail((d) => void (d.heures = Math.max(0, v)))} />
+                <label className="champ">
+                  <span className="champ-label">Métier</span>
+                  <select
+                    className="saisie"
+                    value={l.detail.metier ?? ''}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      majDetail((d) => {
+                        d.metier = v
+                        d.tauxHoraire = taux[v] ?? d.tauxHoraire
+                      })
+                    }}
+                  >
+                    {[...new Set([...Object.keys(taux), ...(l.detail.metier ? [l.detail.metier] : [])])].map((mt) => (
+                      <option key={mt}>{mt}</option>
+                    ))}
+                  </select>
+                </label>
+                <Nombre libelle="Coût horaire HT €" valeur={l.detail.tauxHoraire} onChange={(v) => majDetail((d) => void (d.tauxHoraire = Math.max(0, v)))} />
+                <Nombre libelle="Déplacement HT €" valeur={l.detail.deplacement ?? 0} onChange={(v) => majDetail((d) => void (d.deplacement = Math.max(0, v) || undefined))} />
+                <Nombre libelle="Autres frais HT €" valeur={l.detail.autresFrais ?? 0} onChange={(v) => majDetail((d) => void (d.autresFrais = Math.max(0, v) || undefined))} />
+                <label className="champ" style={{ gridColumn: 'span 2' }}>
+                  <span className="champ-label">Justification des autres frais</span>
+                  <input className="saisie" defaultValue={l.detail.autresFraisMotif ?? ''} onBlur={(e) => {
+                    const v = e.target.value.trim()
+                    maj((x) => void (x.detail && (x.detail.autresFraisMotif = v || undefined)))
+                  }} placeholder="ex. évacuation en déchetterie" />
+                </label>
+              </div>
+              <p className="texte-doux" style={{ margin: '6px 0 0', fontSize: 13 }}>
+                {l.quantite.toLocaleString('fr-FR')} {l.unite} × ({euros(l.detail.fournitures)} + {l.detail.heures.toLocaleString('fr-FR')} h × {euros(l.detail.tauxHoraire)})
+                {fraisFixes(l) ? ` + ${euros(fraisFixes(l))} de frais` : ''} = <strong>{euros(m.brut)} HT</strong> brut.{' '}
+                <button className="lien-prix" onClick={() => modifier((x) => void delete x.detail)}>
+                  Revenir à un prix unitaire simple
+                </button>
+              </p>
+            </>
+          )}
+        </div>
+      )}
+
+      {facture && (
+        <div className="ligne-detail">
+          <div className="ligne-chiffrage-champs">
+            <Nombre
+              libelle="Montant facturé HT €"
+              valeur={l.facture?.montantHT ?? 0}
+              onChange={(v) => maj((x) => void (v > 0 ? (x.facture = { ...(x.facture ?? {}), montantHT: v }) : delete x.facture))}
+            />
+            <label className="champ">
+              <span className="champ-label">Date</span>
+              <input className="saisie" type="date" value={l.facture?.date ?? ''} disabled={!l.facture} onChange={(e) => {
+                const v = e.target.value
+                maj((x) => void (x.facture && (x.facture.date = v || undefined)))
+              }} />
+            </label>
+            <label className="champ">
+              <span className="champ-label">Entreprise</span>
+              <input className="saisie" defaultValue={l.facture?.entreprise ?? ''} disabled={!l.facture} onBlur={(e) => {
+                const v = e.target.value.trim()
+                maj((x) => void (x.facture && (x.facture.entreprise = v || undefined)))
+              }} />
+            </label>
+            <label className="champ">
+              <span className="champ-label">N° de facture</span>
+              <input className="saisie" defaultValue={l.facture?.numero ?? ''} disabled={!l.facture} onBlur={(e) => {
+                const v = e.target.value.trim()
+                maj((x) => void (x.facture && (x.facture.numero = v || undefined)))
+              }} />
+            </label>
+          </div>
+          <p className="texte-doux" style={{ margin: '6px 0 0', fontSize: 13 }}>
+            Dépense réellement facturée, distincte de l'estimation : elle figure à part dans le rapport de remise en état et ne modifie pas le montant imputable.
+            {l.facture && ouvrage && l.quantite > 0 && (
+              <>
+                {' '}
+                <button className="lien-prix" onClick={() => void noterPrixReel(ouvrage.id, Math.round(((l.facture!.montantHT - fraisFixes(l)) / l.quantite) * 100) / 100, [l.facture!.entreprise, l.facture!.numero ? `facture ${l.facture!.numero}` : ''].filter(Boolean).join(', ') || `Facture, chiffrage ${reference}`)}>
+                  Retenir {euros(Math.round(((l.facture.montantHT - fraisFixes(l)) / l.quantite) * 100) / 100)} HT/{l.unite} comme prix réel
+                </button>
+              </>
+            )}
+          </p>
+        </div>
+      )}
     </div>
   )
 }
 
-function Nombre(props: { libelle: string; valeur: number; alerte?: boolean; onChange: (v: number) => void }) {
+function Nombre(props: { libelle: string; valeur: number; alerte?: boolean; desactive?: boolean; onChange: (v: number) => void }) {
   const [texte, setTexte] = useState(String(props.valeur).replace('.', ','))
   useEffect(() => setTexte(String(props.valeur).replace('.', ',')), [props.valeur])
   return (
     <label className="champ">
       <span className="champ-label">{props.libelle}</span>
-      <input className={`saisie ${props.alerte ? 'saisie-alerte' : ''}`} inputMode="decimal" value={texte} onChange={(e) => setTexte(e.target.value)} onBlur={() => props.onChange(lireNombre(texte))} />
+      <input
+        className={`saisie ${props.alerte ? 'saisie-alerte' : ''}`}
+        inputMode="decimal"
+        value={texte}
+        disabled={props.desactive}
+        onChange={(e) => setTexte(e.target.value)}
+        onBlur={() => lireNombre(texte) !== props.valeur && props.onChange(lireNombre(texte))}
+      />
     </label>
-  )
-}
-
-function AjoutOuvrage({ ouvrages, pieces, onFermer, onAjouter }: { ouvrages: Ouvrage[]; pieces: string[]; onFermer: () => void; onAjouter: (l: LigneChiffrage) => void }) {
-  const [piece, setPiece] = useState(pieces[0])
-  const [recherche, setRecherche] = useState('')
-  const liste = useMemo(() => {
-    const q = recherche.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    return ouvrages.filter((o) => o.designation.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(q))
-  }, [recherche, ouvrages])
-  const ajouter = (o?: Ouvrage) =>
-    onAjouter({
-      id: nouvelId(),
-      piece,
-      ...(o ? { ouvrageId: o.id } : {}),
-      designation: o?.designation ?? 'Ouvrage libre',
-      quantite: 1,
-      unite: o?.unite ?? 'u',
-      prixHT: o?.prixHT ?? 0,
-      tva: o?.tva ?? 10,
-      partLocataire: 100,
-      inclus: true,
-      origine: 'manuel',
-    })
-  return (
-    <dialog open className="dialogue" style={{ maxWidth: 640 }}>
-      <h2>Ajouter un ouvrage</h2>
-      <div className="grille">
-        <label className="champ">
-          <span className="champ-label">Pièce</span>
-          <select className="saisie" value={piece} onChange={(e) => setPiece(e.target.value)}>
-            {pieces.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-        </label>
-        <label className="champ">
-          <span className="champ-label">Rechercher dans la bibliothèque</span>
-          <input className="saisie" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="peinture, clé, nettoyage…" autoFocus />
-        </label>
-      </div>
-      <div className="liste-ouvrages">
-        {liste.map((o) => (
-          <button key={o.id} className="resultat-bien" onClick={() => ajouter(o)}>
-            <span>
-              {o.designation} · <strong>{o.prixHT ? `${o.prixHT.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} € HT/${o.unite}` : 'sur devis'}</strong>
-            </span>
-            <Plus size={18} />
-          </button>
-        ))}
-      </div>
-      <div className="dialogue-actions">
-        <button className="bouton bouton-discret" onClick={onFermer}>
-          Annuler
-        </button>
-        <button className="bouton bouton-principal" onClick={() => ajouter()}>
-          <Plus size={20} /> Ligne libre
-        </button>
-      </div>
-    </dialog>
   )
 }
 
@@ -352,6 +514,88 @@ function DocumentChiffrage({ edl, chiffrage, dateEntree, source }: { edl: Edl; c
           </a>
         </div>
       )}
+      {erreur && <p className="dictee-erreur">{erreur}</p>}
+    </div>
+  )
+}
+
+type Fichier = { blob: Blob; url: string; nom: string }
+
+/** Rapport de remise en état : PDF (avec photos) et Excel, distincts de l'état des lieux. */
+function RapportRemiseEnEtat({ edl, chiffrage, entree, source }: { edl: Edl; chiffrage: TChiffrage; entree: Edl | null; source: string }) {
+  const [fichiers, setFichiers] = useState<{ pdf?: Fichier; xlsx?: Fichier }>({})
+  const [enCours, setEnCours] = useState<'pdf' | 'xlsx' | null>(null)
+  const [avance, setAvance] = useState('')
+  const [erreur, setErreur] = useState<string>()
+  useEffect(() => {
+    setFichiers((f) => {
+      for (const x of Object.values(f)) if (x) URL.revokeObjectURL(x.url)
+      return {}
+    })
+  }, [chiffrage.modifieLe])
+
+  async function fabriquer(type: 'pdf' | 'xlsx') {
+    setEnCours(type)
+    setErreur(undefined)
+    try {
+      const R = await import('../chiffrage/remiseEnEtat')
+      const lignes = R.lignesRapport(edl, chiffrage, entree, await grilleDe(edl))
+      const s = R.syntheseRapport(chiffrage)
+      const dateEntree = entree?.dateVisite ?? edl.referenceHistorique?.date
+      const blob =
+        type === 'pdf'
+          ? await (await import('../chiffrage/rapportRemiseEnEtat')).genererRapportRemiseEnEtat(edl, chiffrage, lignes, s, dateEntree, source, (a, b) => setAvance(`${a}/${b}`))
+          : await R.exporterRapportExcel(edl, lignes, s, source)
+      setFichiers((f) => ({ ...f, [type]: { blob, url: URL.createObjectURL(blob), nom: R.nomFichierRapport(edl, type) } }))
+    } catch (e) {
+      setErreur('Le rapport n’a pas pu être fabriqué : ' + (e as Error).message)
+    } finally {
+      setEnCours(null)
+      setAvance('')
+    }
+  }
+
+  const tot = totaux(chiffrage.lignes)
+  return (
+    <div className="carte rapport" style={{ marginTop: 12 }}>
+      <div className="rapport-entete">
+        <Calculator size={26} />
+        <div>
+          <strong>Rapport de remise en état (PDF et Excel)</strong>
+          <span className="texte-doux">
+            Document interne, distinct de l'état des lieux : comparaison avec l'état initial, photos, fournitures et main-d'œuvre, coût brut, abattements, montant imputable, et à part les dépenses facturées.
+            {tot.nonVerifiees > 0 ? ` ${tot.nonVerifiees} part(s) restent à vérifier : le rapport l'indiquera.` : ''}
+          </span>
+        </div>
+      </div>
+      <div className="rapport-actions">
+        <button className="bouton bouton-accent" onClick={() => fabriquer('pdf')} disabled={!!enCours}>
+          {enCours === 'pdf' ? <Loader2 size={20} className="tourne" /> : <FileText size={20} />} Rapport PDF{enCours === 'pdf' && avance ? ` (${avance})` : ''}
+        </button>
+        <button className="bouton bouton-discret" onClick={() => fabriquer('xlsx')} disabled={!!enCours}>
+          {enCours === 'xlsx' ? <Loader2 size={20} className="tourne" /> : <FileSpreadsheet size={20} />} Rapport Excel
+        </button>
+      </div>
+      {[fichiers.pdf, fichiers.xlsx].filter(Boolean).map((f) => {
+        const fichier = new File([f!.blob], f!.nom, { type: f!.blob.type })
+        return (
+          <div key={f!.nom} className="rapport-actions" style={{ marginTop: 8 }}>
+            {f!.nom.endsWith('.pdf') && (
+              <a className="bouton bouton-accent" href={f!.url} target="_blank" rel="noopener">
+                <ExternalLink size={20} /> Ouvrir
+              </a>
+            )}
+            {navigator.canShare?.({ files: [fichier] }) && (
+              <button className="bouton bouton-principal" onClick={() => navigator.share({ files: [fichier], title: f!.nom }).catch(() => undefined)}>
+                <Share2 size={20} /> Partager
+              </button>
+            )}
+            <a className="bouton bouton-discret" href={f!.url} download={f!.nom}>
+              <Download size={20} /> Enregistrer {f!.nom.endsWith('.pdf') ? 'le PDF' : "l'Excel"}
+            </a>
+          </div>
+        )
+      })}
       {erreur && <p className="dictee-erreur">{erreur}</p>}
     </div>
   )

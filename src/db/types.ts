@@ -501,6 +501,41 @@ export interface LigneChiffrage {
   /** Quantité estimée (surface type), à ajuster. */
   quantiteEstimee?: boolean
   note?: string
+  /** Décomposition du prix : fournitures, main-d'œuvre, déplacement, frais. */
+  detail?: DetailCout
+  /** Part du locataire vérifiée par le gestionnaire (validation humaine, ligne par ligne). */
+  partVerifiee?: boolean
+  /** Dépense réellement facturée pour cette intervention (distincte de l'estimation). */
+  facture?: FactureTravaux
+}
+
+/**
+ * Décomposition du prix d'une intervention.
+ * Prix unitaire HT = fournitures + heures × taux horaire ;
+ * déplacement et autres frais s'ajoutent une fois à la ligne.
+ */
+export interface DetailCout {
+  /** Fournitures HT par unité (€). */
+  fournitures: number
+  /** Temps de main-d'œuvre par unité (heures). */
+  heures: number
+  metier?: string
+  /** Coût horaire HT de main-d'œuvre (€). */
+  tauxHoraire: number
+  /** Déplacement HT (€), une fois pour la ligne. */
+  deplacement?: number
+  /** Autres frais justifiés HT (€), une fois pour la ligne. */
+  autresFrais?: number
+  autresFraisMotif?: string
+}
+
+/** Facture réelle des travaux (artisan, entreprise). */
+export interface FactureTravaux {
+  montantHT: number
+  tva?: number
+  date?: string
+  entreprise?: string
+  numero?: string
 }
 
 /**

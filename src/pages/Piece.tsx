@@ -36,6 +36,7 @@ import { BoutonsPhoto, GaleriePhotos, LectureSeule } from '../components/Photos'
 import { BoutonDictee } from '../components/Dictee'
 import Chargement from '../components/Chargement'
 import MemoPiece from '../components/MemoPiece'
+import ReparationsPiece from '../components/ReparationsPiece'
 import { appliquerAnalyse } from '../analyse/memo'
 import { elementDeReference } from '../db/reference'
 import { formatDate } from '../libelles'
@@ -298,6 +299,11 @@ export default function Piece() {
           <Plus size={20} /> Ajouter un élément
         </button>
       )}
+
+      {/* --- Réparations (sortie) : hors verrou, le chiffrage reste modifiable après signature --- */}
+      <LectureSeule.Provider value={false}>
+        <ReparationsPiece edl={edl} piece={piece} />
+      </LectureSeule.Provider>
 
       {/* --- Vue d'ensemble et commentaire --- */}
       <section className="carte piece-ensemble">

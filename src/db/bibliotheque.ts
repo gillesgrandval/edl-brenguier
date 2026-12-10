@@ -10,7 +10,7 @@
 
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, ecrireMeta, lireMeta } from './base'
-import { BIBLIOTHEQUE, prixRetenu, type Ouvrage, type PrixUtilise } from '../chiffrage/bibliotheque'
+import { BIBLIOTHEQUE, TAUX_HORAIRES_DEFAUT, prixDecomposition, prixRetenu, type Ouvrage, type PrixUtilise } from '../chiffrage/bibliotheque'
 import type { Chiffrage } from './types'
 
 export const CLE_BIBLIOTHEQUE = 'bibliotheque'
@@ -20,11 +20,15 @@ export interface BibliothequeStockee {
   prixUtilise: PrixUtilise
   /** Ouvrages modifiés (même code qu'un ouvrage par défaut) ou ajoutés (perso). */
   ouvrages: Ouvrage[]
+  /** Coûts horaires HT par métier (modifiés ou ajoutés). */
+  tauxHoraires?: Record<string, number>
   modifieLe?: string
 }
 
 export interface Bibliotheque {
   prixUtilise: PrixUtilise
+  /** Coûts horaires HT par métier (défaut + modifications). */
+  tauxHoraires: Record<string, number>
   /** Tous les ouvrages : défaut, modifiés et ajoutés. */
   ouvrages: Ouvrage[]
   /** Codes des ouvrages par défaut modifiés sur l'appareil. */
@@ -47,7 +51,10 @@ export function fusionner(stockee: BibliothequeStockee | undefined, defaut: Ouvr
   })
   const codesDefaut = new Set(defaut.map((o) => o.id))
   for (const o of s.ouvrages) if (!codesDefaut.has(o.id)) ouvrages.push({ ...o, perso: true })
-  return { prixUtilise: s.prixUtilise ?? 'reference', ouvrages, modifies, modifieLe: s.modifieLe }
+  const tauxHoraires = { ...TAUX_HORAIRES_DEFAUT, ...(s.tauxHoraires ?? {}) }
+  // Ouvrage décomposé : le prix de référence suit les coûts horaires en vigueur.
+  const avecPrix = ouvrages.map((o) => (o.decomposition ? { ...o, prixHT: prixDecomposition(o.decomposition, tauxHoraires) } : o))
+  return { prixUtilise: s.prixUtilise ?? 'reference', tauxHoraires, ouvrages: avecPrix, modifies, modifieLe: s.modifieLe }
 }
 
 const lireStockee = async () => (await lireMeta<BibliothequeStockee>(CLE_BIBLIOTHEQUE)) ?? VIDE
@@ -56,14 +63,31 @@ export async function lireBibliotheque(): Promise<Bibliotheque> {
   return fusionner(await lireStockee())
 }
 
+/** Modifie (ou ajoute) le coût horaire d'un métier ; null le retire (métier ajouté) ou rétablit le défaut. */
+export async function majTauxHoraire(metier: string, taux: number | null): Promise<void> {
+  await modifier((s) => {
+    s.tauxHoraires = { ...(s.tauxHoraires ?? {}) }
+    if (taux === null) delete s.tauxHoraires[metier]
+    else s.tauxHoraires[metier] = Math.round(taux * 100) / 100
+  })
+}
+
 export function useBibliotheque(): Bibliotheque | undefined {
   return useLiveQuery(async () => fusionner((await db.meta.get(CLE_BIBLIOTHEQUE))?.valeur as BibliothequeStockee | undefined), [])
 }
 
 /** Bibliothèque prête pour les propositions : chaque ouvrage porte le prix retenu (référence ou réel). */
-export async function bibliothequeRetenue(): Promise<Ouvrage[]> {
+export async function bibliothequeRetenue(): Promise<{ ouvrages: Ouvrage[]; tauxHoraires: Record<string, number> }> {
   const b = await lireBibliotheque()
-  return b.ouvrages.map((o) => ({ ...o, prixHT: prixRetenu(o, b.prixUtilise) }))
+  return { ouvrages: retenue(b), tauxHoraires: b.tauxHoraires }
+}
+
+/** Ouvrages avec le prix retenu ; la décomposition n'est gardée que si elle correspond à ce prix. */
+export function retenue(b: Bibliotheque): Ouvrage[] {
+  return b.ouvrages.map((o) => {
+    const prixHT = prixRetenu(o, b.prixUtilise)
+    return { ...o, prixHT, decomposition: o.decomposition && prixHT === o.prixHT ? o.decomposition : undefined }
+  })
 }
 
 async function modifier(f: (s: BibliothequeStockee) => void): Promise<void> {
@@ -91,12 +115,12 @@ export async function enregistrerOuvrages(liste: Ouvrage[]): Promise<void> {
   })
 }
 
-const CHAMPS_COMPARES: (keyof Ouvrage)[] = ['categorie', 'designation', 'unite', 'prixHT', 'tva', 'vetuste', 'source', 'marche', 'prixReel', 'prixReelDate', 'prixReelSource', 'actif']
+const CHAMPS_COMPARES: (keyof Ouvrage)[] = ['categorie', 'designation', 'unite', 'prixHT', 'tva', 'vetuste', 'source', 'marche', 'prixReel', 'prixReelDate', 'prixReelSource', 'actif', 'decomposition']
 const norm = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : v)
 export function identiques(a: Ouvrage, b: Ouvrage): boolean {
   return CHAMPS_COMPARES.every((k) => {
-    const x = k === 'actif' ? a[k] !== false : norm(a[k])
-    const y = k === 'actif' ? b[k] !== false : norm(b[k])
+    const x = k === 'actif' ? a[k] !== false : k === 'decomposition' ? JSON.stringify(a[k] ?? null) : norm(a[k])
+    const y = k === 'actif' ? b[k] !== false : k === 'decomposition' ? JSON.stringify(b[k] ?? null) : norm(b[k])
     return x === y
   })
 }

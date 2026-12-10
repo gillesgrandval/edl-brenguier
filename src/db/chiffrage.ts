@@ -8,18 +8,46 @@ import { db } from './base'
 import { lireParametres } from './parametres'
 import { proposerChiffrage } from '../chiffrage/proposition'
 import { bibliothequeRetenue } from './bibliotheque'
-import type { Chiffrage, Edl } from './types'
+import type { Chiffrage, Edl, LigneChiffrage } from './types'
+import { comparer } from './sortie'
 
 /** Une sortie se chiffre dès qu'elle a un point de comparaison (entrée de l'application ou ancien état des lieux). */
 export const chiffrable = (edl: Pick<Edl, 'typeActe' | 'edlEntreeId' | 'referenceHistorique' | 'commune'>) =>
   edl.typeActe === 'sortie' && !edl.commune && (!!edl.edlEntreeId || !!edl.referenceHistorique)
+
+/** Grille de vétusté applicable (figée à la signature, sinon celle des Paramètres). */
+export async function grilleDe(edl: Edl) {
+  const p = await lireParametres()
+  return (edl.grilleVetuste?.grille as typeof p.grille | undefined) ?? p.grille
+}
+
+/** Part du locataire après vétusté pour un élément (selon son âge et la grille), ou undefined. */
+export async function partVetusteElement(edl: Edl, elementId?: string): Promise<number | undefined> {
+  if (!elementId) return undefined
+  const entree = edl.edlEntreeId ? ((await db.edls.get(edl.edlEntreeId)) ?? null) : null
+  const l = comparer(edl, entree, await grilleDe(edl)).find((x) => x.element.id === elementId)
+  return l ? Math.max(0, Math.min(100, 100 - l.vetuste)) : undefined
+}
+
+/** Ajoute une réparation au chiffrage de la sortie (créé au besoin) ; un chiffrage validé repasse en proposition. */
+export async function ajouterReparation(edl: Edl, ligne: LigneChiffrage): Promise<void> {
+  await chiffrageDe(edl)
+  await majChiffrage(edl.id, (c) => {
+    c.lignes.push(ligne)
+    if (c.statut === 'valide') {
+      c.statut = 'proposition'
+      delete c.valideLe
+    }
+  })
+}
 
 /** Lignes proposées pour cette sortie (grille figée à la signature, sinon celle des Paramètres ; prix de la bibliothèque de l'appareil). */
 export async function lignesProposees(edl: Edl) {
   const entree = edl.edlEntreeId ? ((await db.edls.get(edl.edlEntreeId)) ?? null) : null
   const p = await lireParametres()
   const grille = (edl.grilleVetuste?.grille as typeof p.grille | undefined) ?? p.grille
-  return proposerChiffrage(edl, entree, grille, await bibliothequeRetenue())
+  const b = await bibliothequeRetenue()
+  return proposerChiffrage(edl, entree, grille, b.ouvrages, b.tauxHoraires)
 }
 
 /** Chiffrage de la sortie : créé avec la proposition automatique s'il n'existe pas encore. */

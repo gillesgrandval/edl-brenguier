@@ -80,7 +80,7 @@ describe('Proposition de chiffrage', () => {
 
   it('totaux : HT, TVA à 10 % et 20 %, TTC', () => {
     const l = (prixHT: number, tva: number, part = 100) => ({ id: String(prixHT), piece: 'x', designation: 'x', quantite: 2, unite: 'u', prixHT, tva, partLocataire: part, inclus: true, origine: 'manuel' as const })
-    expect(montantsLigne(l(6.47, 10))).toEqual({ ht: 12.94, tva: 1.29, ttc: 14.23 })
+    expect(montantsLigne(l(6.47, 10))).toMatchObject({ ht: 12.94, tva: 1.29, ttc: 14.23 })
     const t = totaux([l(6.47, 10), l(16.25, 20), { ...l(100, 10), inclus: false }])
     expect(t).toMatchObject({ ht: 45.44, ttc: 53.23 })
     expect(t.tvas).toEqual([{ taux: 10, base: 12.94, tva: 1.29 }, { taux: 20, base: 32.5, tva: 6.5 }])

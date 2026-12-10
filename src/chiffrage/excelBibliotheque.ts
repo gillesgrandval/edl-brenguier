@@ -9,7 +9,7 @@
 
 import { CATEGORIES, type Ouvrage, type Unite } from './bibliotheque'
 
-type Cle = 'id' | 'categorie' | 'designation' | 'unite' | 'prixHT' | 'tva' | 'vetuste' | 'source' | 'marche' | 'prixReel' | 'prixReelDate' | 'prixReelSource' | 'actif'
+type Cle = 'id' | 'categorie' | 'designation' | 'unite' | 'prixHT' | 'tva' | 'vetuste' | 'source' | 'marche' | 'prixReel' | 'prixReelDate' | 'prixReelSource' | 'fournitures' | 'heures' | 'metier' | 'actif'
 
 export const COLONNES: { cle: Cle; libelle: string; largeur: number }[] = [
   { cle: 'id', libelle: 'Code', largeur: 22 },
@@ -24,6 +24,9 @@ export const COLONNES: { cle: Cle; libelle: string; largeur: number }[] = [
   { cle: 'prixReel', libelle: 'Prix HT réel (€)', largeur: 14 },
   { cle: 'prixReelDate', libelle: 'Date du prix réel', largeur: 14 },
   { cle: 'prixReelSource', libelle: 'Origine du prix réel', largeur: 28 },
+  { cle: 'fournitures', libelle: 'Fournitures HT par unité (€)', largeur: 14 },
+  { cle: 'heures', libelle: "Main-d'œuvre (heures par unité)", largeur: 14 },
+  { cle: 'metier', libelle: 'Métier', largeur: 16 },
   { cle: 'actif', libelle: 'Actif (oui/non)', largeur: 10 },
 ]
 
@@ -47,6 +50,9 @@ export function cleDeColonne(entete: unknown): Cle | undefined {
   if (/^vetust/.test(t)) return 'vetuste'
   if (/^actif|^visible/.test(t)) return 'actif'
   if (/^date/.test(t)) return 'prixReelDate'
+  if (/^fourniture/.test(t)) return 'fournitures'
+  if (/^main d|^temps|^heures?\b|^mo\b/.test(t)) return 'heures'
+  if (/^metier|^corps d/.test(t)) return 'metier'
   if (/^origine/.test(t)) return 'prixReelSource'
   if (/^repere|^marche/.test(t)) return 'marche'
   if (/^source/.test(t)) return 'source'
@@ -70,6 +76,7 @@ function lireUnite(v: unknown): Unite | undefined {
   if (/^ml$|^m$|^metre lineaire/.test(t)) return 'ml'
   if (/^f$|^forfait|^ff$|^ens/.test(t)) return 'f'
   if (/^u$|^unit|^pce|^piece/.test(t)) return 'u'
+  if (/^h$|^heure/.test(t)) return 'h'
   return undefined
 }
 
@@ -111,13 +118,26 @@ export interface AnalyseImport {
   erreur?: string
 }
 
+/** Valeur d'un ouvrage pour une colonne (la décomposition est à plat dans Excel). */
+function valeur(o: Ouvrage, cle: Cle): unknown {
+  if (cle === 'fournitures' || cle === 'heures' || cle === 'metier') return o.decomposition?.[cle]
+  if (cle === 'actif') return o.actif !== false
+  return o[cle]
+}
+
 const affiche = (v: unknown) => (v === undefined || v === '' ? '—' : typeof v === 'number' ? v.toLocaleString('fr-FR') : typeof v === 'boolean' ? (v ? 'oui' : 'non') : String(v))
 
 /**
  * Analyse les lignes d'une feuille Excel par rapport à la bibliothèque actuelle.
  * `nouveauCode` fabrique le code d'un nouvel ouvrage.
  */
-export function analyserImport(feuille: unknown[][], actuels: Ouvrage[], nouveauCode: (designation: string, pris: Set<string>) => string): AnalyseImport {
+export function analyserImport(
+  feuille: unknown[][],
+  actuels: Ouvrage[],
+  nouveauCode: (designation: string, pris: Set<string>) => string,
+  /** Coûts horaires connus (pour vérifier les métiers). */
+  taux?: Record<string, number>,
+): AnalyseImport {
   const iEntetes = feuille.findIndex((r) => r.some((c) => cleDeColonne(c) === 'designation'))
   if (iEntetes < 0) return { lignes: [], ignorees: [], erreur: 'Colonne « Désignation » introuvable : utilisez le fichier exporté depuis l’application comme modèle.' }
   const entetes = feuille[iEntetes]
@@ -161,7 +181,7 @@ export function analyserImport(feuille: unknown[][], actuels: Ouvrage[], nouveau
     if (!vide(cel('unite'))) {
       const u = lireUnite(cel('unite'))
       if (u) o.unite = u
-      else erreurs.push(`Unité « ${cel('unite')} » inconnue (u, m², ml ou f)`)
+      else erreurs.push(`Unité « ${cel('unite')} » inconnue (u, m², ml, h ou f)`)
     }
     for (const [cle, libelle] of [['prixHT', 'Prix de référence'], ['prixReel', 'Prix réel']] as const) {
       if (vide(cel(cle))) continue
@@ -189,6 +209,18 @@ export function analyserImport(feuille: unknown[][], actuels: Ouvrage[], nouveau
     }
     for (const cle of ['source', 'marche', 'prixReelSource'] as const) if (!vide(cel(cle))) o[cle] = String(cel(cle)).trim()
 
+    // Décomposition : fournitures + heures × taux du métier (les trois, ou rien).
+    if (!vide(cel('fournitures')) || !vide(cel('heures')) || !vide(cel('metier'))) {
+      const f = vide(cel('fournitures')) ? (o.decomposition?.fournitures ?? 0) : lireNombre(cel('fournitures'))
+      const h = vide(cel('heures')) ? (o.decomposition?.heures ?? 0) : lireNombre(cel('heures'))
+      const m = vide(cel('metier')) ? o.decomposition?.metier : String(cel('metier')).trim()
+      if (f === undefined || f < 0) erreurs.push(`Fournitures « ${cel('fournitures')} » illisibles`)
+      else if (h === undefined || h < 0) erreurs.push(`Main-d'œuvre « ${cel('heures')} » illisible (heures)`)
+      else if (!m) erreurs.push('Métier manquant pour la décomposition')
+      else if (h > 0 && taux && taux[m] === undefined) erreurs.push(`Métier « ${m} » inconnu : ajoutez son coût horaire dans la bibliothèque`)
+      else o.decomposition = { fournitures: Math.round(f * 100) / 100, heures: Math.round(h * 100) / 100, metier: m }
+    }
+
     if (vus.has(o.id)) erreurs.push('Ouvrage déjà présent plus haut dans le fichier')
     if (erreurs.length) {
       lignes.push({ ligne, action: 'erreur', ouvrage: o, avant, changements: [], erreurs })
@@ -197,7 +229,7 @@ export function analyserImport(feuille: unknown[][], actuels: Ouvrage[], nouveau
     vus.add(o.id)
     pris.add(o.id)
     const changements = avant
-      ? COLONNES.filter((c) => c.cle !== 'id' && affiche(avant[c.cle]) !== affiche(o[c.cle])).map((c) => `${c.libelle} : ${affiche(avant[c.cle])} → ${affiche(o[c.cle])}`)
+      ? COLONNES.filter((c) => c.cle !== 'id' && affiche(valeur(avant, c.cle)) !== affiche(valeur(o, c.cle))).map((c) => `${c.libelle} : ${affiche(valeur(avant, c.cle))} → ${affiche(valeur(o, c.cle))}`)
       : []
     lignes.push({ ligne, action: !avant ? 'ajout' : changements.length ? 'modification' : 'identique', ouvrage: o, avant, changements, erreurs: [] })
   })
@@ -209,7 +241,7 @@ export function lignesExport(ouvrages: Ouvrage[]) {
   const cel = (v: unknown) => (v === undefined || v === null || v === '' ? null : typeof v === 'number' ? { value: v } : typeof v === 'boolean' ? { value: v ? 'oui' : 'non' } : { value: String(v) })
   return [
     COLONNES.map((c) => ({ value: c.libelle, fontWeight: 'bold' as const })),
-    ...ouvrages.map((o) => COLONNES.map((c) => (c.cle === 'actif' ? { value: o.actif === false ? 'non' : 'oui' } : cel(o[c.cle])))),
+    ...ouvrages.map((o) => COLONNES.map((c) => cel(valeur(o, c.cle)))),
   ]
 }
 

@@ -15,10 +15,35 @@
    (remplacement, remise en peinture) ; sinon 100 % (nettoyage, petites réparations).
    ------------------------------------------------------------------ */
 
-export type Unite = 'u' | 'm²' | 'f' | 'ml'
+export type Unite = 'u' | 'm²' | 'f' | 'ml' | 'h'
 
-export const UNITES: Unite[] = ['u', 'm²', 'ml', 'f']
-export const LIBELLE_UNITE: Record<Unite, string> = { u: 'unité', 'm²': 'm²', ml: 'mètre linéaire', f: 'forfait' }
+export const UNITES: Unite[] = ['u', 'm²', 'ml', 'h', 'f']
+export const LIBELLE_UNITE: Record<Unite, string> = { u: 'unité (pièce)', 'm²': 'm²', ml: 'mètre linéaire', h: 'heure', f: 'forfait' }
+
+/**
+ * Coûts horaires HT de main-d'œuvre par métier : repères de départ,
+ * à remplacer par les taux de vos entreprises (écran « Bibliothèque de prix »).
+ */
+export const TAUX_HORAIRES_DEFAUT: Record<string, number> = {
+  Peintre: 45,
+  Plaquiste: 45,
+  Menuisier: 50,
+  Carreleur: 50,
+  Plombier: 55,
+  Électricien: 55,
+  Serrurier: 55,
+  'Agent de nettoyage': 30,
+  Multiservice: 42,
+}
+
+/** Décomposition d'un ouvrage : fournitures et temps de main-d'œuvre par unité. */
+export interface Decomposition {
+  /** Fournitures HT par unité (€). */
+  fournitures: number
+  /** Temps de main-d'œuvre par unité (heures). */
+  heures: number
+  metier: string
+}
 
 export const CATEGORIES = ['Murs, plafonds, sols', 'Menuiseries', 'Électricité', 'Plomberie, sanitaires', 'Chauffage, climatisation', 'Clés', 'Nettoyage', 'Divers'] as const
 
@@ -41,7 +66,9 @@ export interface Ouvrage {
   prixReelDate?: string
   /** Origine du prix réel (ex. « Devis Martin peinture »). */
   prixReelSource?: string
-  /** false : masqué des propositions et de la liste d'ajout. */
+  /** Décomposition (facultative) : le prix de référence en est alors calculé. */
+  decomposition?: Decomposition
+  /** false : masqué de la liste « Ajouter un ouvrage ». */
   actif?: boolean
   /** Ouvrage ajouté par l'utilisateur (absent de la bibliothèque par défaut). */
   perso?: boolean
@@ -50,6 +77,9 @@ export interface Ouvrage {
 
 /** Prix réel ou prix de référence : lequel les propositions utilisent. */
 export type PrixUtilise = 'reference' | 'reel'
+
+/** Prix unitaire HT d'une décomposition, au taux horaire du métier. */
+export const prixDecomposition = (d: Decomposition, taux: Record<string, number>) => Math.round((d.fournitures + d.heures * (taux[d.metier] ?? 0)) * 100) / 100
 
 /** Prix unitaire HT retenu pour une proposition. */
 export const prixRetenu = (o: Ouvrage, mode: PrixUtilise): number => (mode === 'reel' && o.prixReel !== undefined && o.prixReel > 0 ? o.prixReel : o.prixHT)
@@ -108,6 +138,17 @@ export const BIBLIOTHEQUE: Ouvrage[] = [
   { categorie: 'Clés', id: 'cle-porte', designation: 'Fourniture, duplication de clé plate pour serrure principale', unite: 'u', prixHT: 19.92, tva: 20, vetuste: false, source: OPERA },
   { categorie: 'Clés', id: 'pile-emetteur', designation: "Fourniture et remplacement de pile pour émetteur (sous réserve de remplacement de l'émetteur)", unite: 'u', prixHT: 9.12, tva: 20, vetuste: false, source: OPERA },
   { categorie: 'Clés', id: 'badge', designation: 'Fourniture de badge ou émetteur (à chiffrer sur devis)', unite: 'u', prixHT: 0, tva: 20, vetuste: false, source: 'À chiffrer' },
+  // --- Compléments (liste du cahier des charges) : prix à renseigner (devis, factures) ---
+  { categorie: 'Murs, plafonds, sols', id: 'plinthe-remplacement', designation: 'Remplacement de plinthes (dépose, fourniture, pose, finition)', unite: 'ml', prixHT: 0, tva: 10, vetuste: true, source: 'À chiffrer' },
+  { categorie: 'Murs, plafonds, sols', id: 'parquet-reparation', designation: 'Réparation de parquet (remplacement de lames, ponçage, vitrification)', unite: 'm²', prixHT: 0, tva: 10, vetuste: true, source: 'À chiffrer' },
+  { categorie: 'Murs, plafonds, sols', id: 'carrelage-remplacement', designation: 'Remplacement de carreau(x) cassé(s) (sol ou faïence)', unite: 'u', prixHT: 0, tva: 10, vetuste: true, source: 'À chiffrer' },
+  { categorie: 'Plomberie, sanitaires', id: 'robinetterie-remplacement', designation: 'Remplacement de robinetterie (fourniture et pose)', unite: 'u', prixHT: 0, tva: 10, vetuste: true, source: 'À chiffrer' },
+  { categorie: 'Plomberie, sanitaires', id: 'sanitaire-reparation', designation: "Réparation d'équipement sanitaire (à chiffrer sur devis)", unite: 'f', prixHT: 0, tva: 10, vetuste: true, source: 'À chiffrer' },
+  { categorie: 'Électricité', id: 'electricite-reparation', designation: "Réparation d'équipement électrique (à chiffrer sur devis)", unite: 'f', prixHT: 0, tva: 10, vetuste: true, source: 'À chiffrer' },
+  { categorie: 'Divers', id: 'mobilier-remplacement', designation: 'Remplacement de mobilier (logement meublé)', unite: 'u', prixHT: 0, tva: 20, vetuste: true, source: 'À chiffrer' },
+  { categorie: 'Divers', id: 'meuble-reparation', designation: 'Réparation de meuble (à chiffrer sur devis)', unite: 'u', prixHT: 0, tva: 10, vetuste: true, source: 'À chiffrer' },
+  { categorie: 'Nettoyage', id: 'encombrants', designation: "Enlèvement d'encombrants et évacuation en déchetterie", unite: 'f', prixHT: 0, tva: 20, vetuste: false, source: 'À chiffrer' },
+  { categorie: 'Nettoyage', id: 'nettoyage-complementaire', designation: 'Nettoyage complémentaire du logement (à l’heure)', unite: 'h', prixHT: 30, tva: 20, vetuste: false, source: "Coût horaire « Agent de nettoyage »", decomposition: { fournitures: 0, heures: 1, metier: 'Agent de nettoyage' } },
   // --- Divers ---
   { categorie: 'Divers', id: 'remise-en-etat', designation: 'Remise en état (à chiffrer sur devis)', unite: 'f', prixHT: 0, tva: 10, vetuste: true, source: 'À chiffrer' },
 ]

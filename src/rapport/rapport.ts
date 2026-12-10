@@ -92,7 +92,7 @@ const TITRE_ACTE: Record<Edl['typeActe'], string> = {
 const FONCTIONNEMENT: Record<string, string> = { ok: 'OK', defaillant: 'Défaillant', non_teste: 'Non testé' }
 
 /** Image réduite pour le PDF (poids raisonnable même avec 100 photos). */
-async function versJpeg(image: Blob, max = 1200): Promise<{ data: string; l: number; h: number }> {
+export async function versJpeg(image: Blob, max = 1200): Promise<{ data: string; l: number; h: number }> {
   const bmp = await createImageBitmap(image)
   const k = Math.min(1, max / Math.max(bmp.width, bmp.height))
   const c = document.createElement('canvas')

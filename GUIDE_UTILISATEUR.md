@@ -185,6 +185,53 @@ Dès qu'une sortie est comparée à une entrée (entrée signée dans l'applicat
 
 Le chiffrage reste modifiable **après la signature** de l'état des lieux (négociation). Il est compris dans les sauvegardes.
 
+### Les trois montants et la validation
+
+Pour chaque ligne et au total, l'application distingue :
+1. le **coût brut estimé** des réparations ;
+2. l'**abattement** (vétusté, usure normale) ;
+3. le **montant potentiellement imputable** au locataire.
+
+Le coût brut n'est jamais réputé entièrement récupérable. **Chaque part du locataire se vérifie à la main** : cochez **« Part vérifiée »** sur chaque ligne, au regard de l'état d'entrée, de l'usure, de la vétusté et des justificatifs.
+- Toute modification d'une ligne (quantité, prix, part) demande une nouvelle vérification.
+- **« Valider le chiffrage »** n'est possible que lorsque toutes les parts sont vérifiées.
+
+### Fournitures, main-d'œuvre et frais
+
+Sur une ligne, **« Fournitures et main-d'œuvre » → « Décomposer ce prix »** fait apparaître :
+- les fournitures par unité ;
+- les heures par unité, le métier et son coût horaire ;
+- le déplacement et les autres frais justifiés, comptés une fois par ligne.
+
+Le prix unitaire est alors calculé. Les coûts horaires par métier se règlent dans la **bibliothèque de prix**.
+
+### Ajouter une réparation pendant la visite
+
+Dans une pièce d'un état des lieux de sortie, le bloc **« Réparations de la pièce »** liste les réparations retenues. Le bouton **« Ajouter une réparation »** demande :
+- l'élément concerné ;
+- la nature de la dégradation (« plinthe cassée sur 2 m ») ;
+- l'intervention et la quantité.
+
+Le coût est calculé tout de suite, et la vétusté de l'élément est appliquée quand l'ouvrage y est soumis. La photo se prend sur l'élément : elle figurera dans le rapport.
+
+### Factures
+
+**« Saisir la facture »** sur une ligne enregistre le montant réellement facturé, l'entreprise, le numéro et la date.
+- La facture reste **distincte de l'estimation** : elle ne modifie pas le montant imputable.
+- Un lien propose d'en retenir le prix unitaire comme **prix réel** dans la bibliothèque.
+
+### Rapport de remise en état (PDF et Excel)
+
+En bas du chiffrage, **« Rapport PDF »** et **« Rapport Excel »** produisent un document interne, distinct de l'état des lieux. Il contient :
+- **la synthèse** : les trois montants, l'état de la validation, et à part les dépenses réellement facturées ;
+- **pour chaque intervention** :
+  - la comparaison entrée / sortie et les photos (sortie, et entrée pour comparaison) ;
+  - les quantités, le prix unitaire, les fournitures, la main-d'œuvre et les frais ;
+  - le coût brut, l'abattement, la part imputable et la mention « vérifiée » ou « à vérifier » ;
+  - « Estimation » ou « Facturé ».
+
+L'Excel contient une feuille **Détail** (une ligne par intervention, avec les totaux) et une feuille **Synthèse**.
+
 Les prix proposés viennent de la **bibliothèque de prix** (ci-dessous). Quand vous changez un prix sur une ligne, le lien **« Retenir … comme prix réel dans la bibliothèque »** l'enregistre pour les prochains chiffrages.
 
 ## Bibliothèque de prix
@@ -196,6 +243,8 @@ Les prix proposés viennent de la **bibliothèque de prix** (ci-dessous). Quand 
   - **Réel** : le prix constaté sur un devis ou une facture, avec sa date et son origine.
   - **Pratiqué** : la moyenne des prix des chiffrages **validés**. Le bouton « Prendre comme prix réel » la recopie.
 - **Prix utilisé par les propositions** : « prix de référence », ou « prix réel quand il est connu ». Le choix s'applique aux nouvelles propositions et à « Refaire la proposition ». Les chiffrages déjà faits ne changent pas.
+- **Coûts horaires de main-d'œuvre** par métier (peintre, plombier, électricien…) : des repères de départ, à remplacer par les taux de vos entreprises. Vous pouvez ajouter un métier.
+- **Décomposition** d'un ouvrage (facultatif) : fournitures + temps de main-d'œuvre par unité. Le prix de référence est alors calculé et suit le coût horaire du métier. L'Excel a les colonnes correspondantes.
 - **Modifier un ouvrage** : touchez-le. Vous pouvez changer la désignation, l'unité, la TVA, la vétusté ou les prix, ou le masquer de la liste d'ajout. Un ouvrage modifié porte le badge « Modifié ». **« Rétablir l'original »** annule vos modifications.
 - **Ajouter un ouvrage** : il porte le badge « Ajouté » et peut être supprimé.
 - **Excel** :
