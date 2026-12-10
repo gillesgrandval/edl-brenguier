@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, Calculator, Check, Download, ExternalLink, FileText, Loader2, Plus, RefreshCw, Share2, Trash2, Undo2 } from 'lucide-react'
+import { ArrowLeft, BookOpen, Calculator, Check, Download, ExternalLink, FileText, Loader2, Plus, RefreshCw, Share2, Trash2, Undo2 } from 'lucide-react'
 import { db, nouvelId } from '../db/base'
 import { chiffrable, chiffrageDe, dureeOccupation, majChiffrage, regenererProposition } from '../db/chiffrage'
 import { montantsLigne, totaux } from '../chiffrage/proposition'
-import { BIBLIOTHEQUE } from '../chiffrage/bibliotheque'
+import { prixRetenu, type Ouvrage } from '../chiffrage/bibliotheque'
+import { noterPrixReel, useBibliotheque } from '../db/bibliotheque'
 import type { Chiffrage as TChiffrage, Edl, LigneChiffrage } from '../db/types'
 import { formatDate } from '../libelles'
 import { Confirmation, Section } from '../components/ui'
@@ -30,13 +31,14 @@ export default function Chiffrage() {
   const entree = useLiveQuery(async () => (edl?.edlEntreeId ? ((await db.edls.get(edl.edlEntreeId)) ?? null) : null), [edl?.edlEntreeId])
   const [regenerer, setRegenerer] = useState(false)
   const [ajout, setAjout] = useState(false)
+  const biblio = useBibliotheque()
 
   // Première ouverture : la proposition est calculée et enregistrée.
   useEffect(() => {
     if (edl && chiffrage === null && chiffrable(edl)) void chiffrageDe(edl)
   }, [edl, chiffrage])
 
-  if (edl === undefined || chiffrage === undefined || entree === undefined) return <Chargement />
+  if (edl === undefined || chiffrage === undefined || entree === undefined || !biblio) return <Chargement />
   if (!edl) return <Chargement introuvable />
   if (!chiffrable(edl))
     return (
@@ -101,7 +103,7 @@ export default function Chiffrage() {
           {c.lignes
             .filter((l) => l.piece === p)
             .map((l) => (
-              <LigneEditable key={l.id} l={l} maj={(f) => majLigne(l.id, f)} supprimer={() => maj((x) => void (x.lignes = x.lignes.filter((y) => y.id !== l.id)))} />
+              <LigneEditable key={l.id} l={l} ouvrage={biblio.ouvrages.find((o) => o.id === l.ouvrageId)} reference={edl.reference} maj={(f) => majLigne(l.id, f)} supprimer={() => maj((x) => void (x.lignes = x.lignes.filter((y) => y.id !== l.id)))} />
             ))}
         </Section>
       ))}
@@ -112,6 +114,9 @@ export default function Chiffrage() {
         </button>
         <button className="bouton bouton-discret" onClick={() => setRegenerer(true)}>
           <RefreshCw size={20} /> Refaire la proposition
+        </button>
+        <button className="bouton bouton-discret" onClick={() => navigate('/bibliotheque')}>
+          <BookOpen size={20} /> Bibliothèque de prix
         </button>
       </div>
 
@@ -164,6 +169,7 @@ export default function Chiffrage() {
       />
       {ajout && (
         <AjoutOuvrage
+          ouvrages={biblio.ouvrages.filter((o) => o.actif !== false).map((o) => ({ ...o, prixHT: prixRetenu(o, biblio.prixUtilise) }))}
           pieces={[...new Set([...edl.pieces.map((p) => p.nom), 'Clés', 'Logement'])]}
           onFermer={() => setAjout(false)}
           onAjouter={(l) => {
@@ -176,9 +182,10 @@ export default function Chiffrage() {
   )
 }
 
-function LigneEditable({ l, maj, supprimer }: { l: LigneChiffrage; maj: (f: (l: LigneChiffrage) => void) => void; supprimer: () => void }) {
+function LigneEditable({ l, ouvrage, reference, maj, supprimer }: { l: LigneChiffrage; ouvrage?: Ouvrage; reference: string; maj: (f: (l: LigneChiffrage) => void) => void; supprimer: () => void }) {
   const m = montantsLigne(l)
-  const ouvrage = BIBLIOTHEQUE.find((o) => o.id === l.ouvrageId)
+  // Prix saisi différent de la bibliothèque : on propose de le retenir comme prix réel.
+  const prixNouveau = !!ouvrage && l.prixHT > 0 && Math.abs(l.prixHT - ouvrage.prixHT) >= 0.01 && Math.abs(l.prixHT - (ouvrage.prixReel ?? -1)) >= 0.01
   return (
     <div className={`carte ligne-chiffrage ${l.inclus ? '' : 'ligne-chiffrage-exclue'}`}>
       <div className="ligne-chiffrage-haut">
@@ -186,6 +193,11 @@ function LigneEditable({ l, maj, supprimer }: { l: LigneChiffrage; maj: (f: (l: 
         <div style={{ flex: 1, minWidth: 0 }}>
           <input className="saisie saisie-designation" value={l.designation} onChange={(e) => maj((x) => void (x.designation = e.target.value))} aria-label="Désignation" />
           {l.motif && <div className="texte-doux ligne-chiffrage-motif">{l.motif}</div>}
+          {prixNouveau && (
+            <button className="lien-prix" onClick={() => void noterPrixReel(ouvrage!.id, l.prixHT, `Chiffrage ${reference}`)}>
+              Retenir {euros(l.prixHT)} HT comme prix réel dans la bibliothèque
+            </button>
+          )}
           {(l.note || ouvrage?.marche) && (
             <div className="texte-doux ligne-chiffrage-motif">
               {l.note}
@@ -227,14 +239,14 @@ function Nombre(props: { libelle: string; valeur: number; alerte?: boolean; onCh
   )
 }
 
-function AjoutOuvrage({ pieces, onFermer, onAjouter }: { pieces: string[]; onFermer: () => void; onAjouter: (l: LigneChiffrage) => void }) {
+function AjoutOuvrage({ ouvrages, pieces, onFermer, onAjouter }: { ouvrages: Ouvrage[]; pieces: string[]; onFermer: () => void; onAjouter: (l: LigneChiffrage) => void }) {
   const [piece, setPiece] = useState(pieces[0])
   const [recherche, setRecherche] = useState('')
   const liste = useMemo(() => {
     const q = recherche.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    return BIBLIOTHEQUE.filter((o) => o.designation.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(q))
-  }, [recherche])
-  const ajouter = (o?: (typeof BIBLIOTHEQUE)[number]) =>
+    return ouvrages.filter((o) => o.designation.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(q))
+  }, [recherche, ouvrages])
+  const ajouter = (o?: Ouvrage) =>
     onAjouter({
       id: nouvelId(),
       piece,

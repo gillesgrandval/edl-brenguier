@@ -37,7 +37,8 @@ Ce que l'application ne fait pas, ou fait avec des réserves. À connaître avan
 ## Chiffrage
 
 - La proposition de chiffrage est une **aide** : elle doit être relue. Les surfaces sont estimées d'après le type de pièce (pas de métré), et certains ouvrages restent « sur devis ».
-- Les prix viennent des préconisations Opéra Groupe 2025 ; les repères de marché sont des fourchettes publiques, non contractuelles.
+- Les prix par défaut viennent des préconisations Opéra Groupe 2025 ; les repères de marché sont des fourchettes publiques, non contractuelles. Les prix modifiés dans la bibliothèque sont propres à chaque tablette : pour les partager, exportez le fichier Excel et importez-le sur l'autre tablette, ou passez par une sauvegarde.
+- Le « prix pratiqué » est une moyenne simple des chiffrages validés : il ne tient pas compte des quantités, ni de la date.
 - La part du locataire suit la grille de vétusté des Paramètres. Tant qu'elle n'est pas validée par le Groupe, elle est indicative ; Opéra Groupe applique sa propre grille (par exemple 71 % après 2 ans et 8 mois pour une peinture).
 
 ## Vétusté

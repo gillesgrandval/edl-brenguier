@@ -185,7 +185,26 @@ Dès qu'une sortie est comparée à une entrée (entrée signée dans l'applicat
 
 Le chiffrage reste modifiable **après la signature** de l'état des lieux (négociation). Il est compris dans les sauvegardes.
 
-Les prix de la bibliothèque viennent des préconisations de retenue Opéra Groupe (2025). Des repères de prix du marché sont affichés pour comparaison.
+Les prix proposés viennent de la **bibliothèque de prix** (ci-dessous). Quand vous changez un prix sur une ligne, le lien **« Retenir … comme prix réel dans la bibliothèque »** l'enregistre pour les prochains chiffrages.
+
+## Bibliothèque de prix
+
+**Paramètres → Bibliothèque de prix**, ou le bouton du même nom dans un chiffrage.
+
+- **Trois prix par ouvrage** :
+  - **Référence** : le barème. Au départ ce sont les préconisations Opéra Groupe 2025 ; vous pouvez le corriger.
+  - **Réel** : le prix constaté sur un devis ou une facture, avec sa date et son origine.
+  - **Pratiqué** : la moyenne des prix des chiffrages **validés**. Le bouton « Prendre comme prix réel » la recopie.
+- **Prix utilisé par les propositions** : « prix de référence », ou « prix réel quand il est connu ». Le choix s'applique aux nouvelles propositions et à « Refaire la proposition ». Les chiffrages déjà faits ne changent pas.
+- **Modifier un ouvrage** : touchez-le. Vous pouvez changer la désignation, l'unité, la TVA, la vétusté ou les prix, ou le masquer de la liste d'ajout. Un ouvrage modifié porte le badge « Modifié ». **« Rétablir l'original »** annule vos modifications.
+- **Ajouter un ouvrage** : il porte le badge « Ajouté » et peut être supprimé.
+- **Excel** :
+  1. **Exportez**, corrigez dans Excel (nouveau barème, devis reçus), puis **réimportez**.
+  2. Les ouvrages sont retrouvés par leur **code**. Une ligne sans code est un nouvel ouvrage.
+  3. **Une cellule vide ne change rien.**
+  4. Avant d'importer, un aperçu liste les ajouts, les modifications (« ancien → nouveau ») et les lignes en erreur, qui sont ignorées.
+
+La bibliothèque est enregistrée sur la tablette et comprise dans les sauvegardes. Une mise à jour de l'application n'efface jamais vos prix.
 
 ## Visite commune : sortie et nouvelle entrée le même jour
 
@@ -226,6 +245,7 @@ La fiche de visite disparaît et l'opération est inscrite au journal. Jusqu'à 
 
 - **Sauvegarde complète** (.zip) et **restauration** (n'efface jamais rien).
 - **Exports Excel** : liste des états des lieux, patrimoine (réimportable).
+- **Bibliothèque de prix** des chiffrages (voir ci-dessus).
 - **Opérateur par défaut**, **entités du groupe** (bailleurs), **grille de vétusté**, **mentions** ajoutées au rapport PDF.
 - **Sécurité et suppressions** : code administrateur, corbeille, journal.
 

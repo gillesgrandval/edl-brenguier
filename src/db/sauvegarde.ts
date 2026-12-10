@@ -18,6 +18,7 @@
    ------------------------------------------------------------------ */
 
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
+import { CLE_BIBLIOTHEQUE } from './bibliotheque'
 import { db, ecrireMeta, lireMeta } from './base'
 import type { Annulation, Bien, Edl, EntreeJournal, Entite, Meta, Photo, SignatureImage, Chiffrage, DocumentOrigine } from './types'
 
@@ -160,6 +161,8 @@ export async function restaurerSauvegarde(fichier: Blob): Promise<BilanRestaurat
       const actuel = await db.meta.get(m.cle)
       if (!actuel) await db.meta.add(m)
       else if (m.cle.startsWith('compteur-') && Number(m.valeur) > Number(actuel.valeur)) await db.meta.put(m)
+      // Bibliothèque de prix : la version la plus récemment modifiée l'emporte.
+      else if (m.cle === CLE_BIBLIOTHEQUE && ((m.valeur as { modifieLe?: string })?.modifieLe ?? '') > ((actuel.valeur as { modifieLe?: string })?.modifieLe ?? '')) await db.meta.put(m)
     }
     for (const p of d.photos) {
       if (await db.photos.get(p.id)) continue

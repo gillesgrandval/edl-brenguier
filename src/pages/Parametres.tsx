@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, Download, FileSpreadsheet, HardDriveDownload, HardDriveUpload, Landmark, Loader2, Percent, RotateCcw, ScrollText, Settings, Share2, Trash2, UserRound } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { BookOpen, Check, ChevronRight, Download, FileSpreadsheet, HardDriveDownload, HardDriveUpload, Landmark, Loader2, Percent, RotateCcw, ScrollText, Settings, Share2, Trash2, UserRound } from 'lucide-react'
 import { db } from '../db/base'
 import { ecrireParametres, useParametres, PARAMETRES_DEFAUT } from '../db/parametres'
 import { CLE_DERNIERE, creerSauvegarde, restaurerSauvegarde, type BilanRestauration } from '../db/sauvegarde'
@@ -177,6 +178,18 @@ export default function Parametres() {
           {exports.edl && <FichierPret f={exports.edl} />}
           {exports.patrimoine && <FichierPret f={exports.patrimoine} />}
         </div>
+      </Section>
+
+      <Section titre="Bibliothèque de prix">
+        <Link to="/bibliotheque" className="carte rubrique-carte lien-carte">
+          <BookOpen size={24} />
+          <span style={{ flex: 1 }}>
+            <strong>Prix des ouvrages de remise en état</strong>
+            <br />
+            <span className="texte-doux">Prix de référence, prix réels de vos devis et factures, import et export Excel. Utilisés par les chiffrages de sortie.</span>
+          </span>
+          <ChevronRight size={22} />
+        </Link>
       </Section>
 
       <Section titre="Opérateur par défaut">

@@ -7,18 +7,19 @@
 import { db } from './base'
 import { lireParametres } from './parametres'
 import { proposerChiffrage } from '../chiffrage/proposition'
+import { bibliothequeRetenue } from './bibliotheque'
 import type { Chiffrage, Edl } from './types'
 
 /** Une sortie se chiffre dès qu'elle a un point de comparaison (entrée de l'application ou ancien état des lieux). */
 export const chiffrable = (edl: Pick<Edl, 'typeActe' | 'edlEntreeId' | 'referenceHistorique' | 'commune'>) =>
   edl.typeActe === 'sortie' && !edl.commune && (!!edl.edlEntreeId || !!edl.referenceHistorique)
 
-/** Lignes proposées pour cette sortie (grille figée à la signature, sinon celle des Paramètres). */
+/** Lignes proposées pour cette sortie (grille figée à la signature, sinon celle des Paramètres ; prix de la bibliothèque de l'appareil). */
 export async function lignesProposees(edl: Edl) {
   const entree = edl.edlEntreeId ? ((await db.edls.get(edl.edlEntreeId)) ?? null) : null
   const p = await lireParametres()
   const grille = (edl.grilleVetuste?.grille as typeof p.grille | undefined) ?? p.grille
-  return proposerChiffrage(edl, entree, grille)
+  return proposerChiffrage(edl, entree, grille, await bibliothequeRetenue())
 }
 
 /** Chiffrage de la sortie : créé avec la proposition automatique s'il n'existe pas encore. */

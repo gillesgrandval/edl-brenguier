@@ -17,6 +17,7 @@ import Corbeille from './pages/Corbeille'
 import TerminerVisite from './pages/TerminerVisite'
 import SignerVisite from './pages/SignerVisite'
 import Chiffrage from './pages/Chiffrage'
+import BibliothequePrix from './pages/BibliothequePrix'
 import ImportPdf from './pages/ImportPdf'
 import { BoiteAuxLettres, Cles, Compteurs, Detecteur, Observations } from './pages/Rubriques'
 import MiseAJour from './components/MiseAJour'
@@ -64,6 +65,7 @@ export default function App() {
           <Route path="/nouveau" element={<ChoixBien />} />
           <Route path="/parametres" element={<Parametres />} />
           <Route path="/aide" element={<Aide />} />
+          <Route path="/bibliotheque" element={<BibliothequePrix />} />
           <Route path="/corbeille" element={<Corbeille />} />
           <Route path="/patrimoine" element={<Patrimoine />} />
           <Route path="/patrimoine/import" element={<ImportExcel />} />
