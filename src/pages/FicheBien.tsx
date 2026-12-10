@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, Building2, ChevronRight, ClipboardList, Plus, Trash2, Wand2 } from 'lucide-react'
+import { ArrowLeft, Building2, ChevronRight, Plus, Trash2, Wand2 } from 'lucide-react'
 import { db } from '../db/base'
 import { maintenantLocal } from '../db/edl'
 import { LIBELLE_CATEGORIE, creerEdlDepuisBien, enregistrerBien, supprimerBien } from '../db/patrimoine'
@@ -9,9 +8,9 @@ import type { Bien, CategorieBien, EquipementConnu, GenreElement, TypeCompteur }
 import { MODELES } from '../modeles/pieces'
 import { GENRES } from '../modeles/comptes'
 import { compositionDepuisTableau } from '../patrimoine/importExcel'
-import { libelleActe, formatDate } from '../libelles'
 import { Champ, Confirmation, Interrupteur, Section } from '../components/ui'
 import Chargement from '../components/Chargement'
+import HistoriqueBien from '../components/HistoriqueBien'
 
 const COMPTEURS: [TypeCompteur, string][] = [
   ['electricite', 'Électricité'],
@@ -48,9 +47,7 @@ export default function FicheBien() {
     },
     [],
   )
-  const historique = useLiveQuery(async () => (id ? (await db.edls.where('bienId').equals(id).toArray()).filter((e) => !e.corbeille).sort((a, b) => b.dateVisite.localeCompare(a.dateVisite)) : []), [id])
-
-  if (bien === undefined || historique === undefined) return <Chargement />
+  if (bien === undefined) return <Chargement />
   if (bien === null) return <Chargement introuvable />
   const b = bien
 
@@ -103,22 +100,17 @@ export default function FicheBien() {
           </button>
           {(!b.adresse || !b.ville) && <p className="texte-doux">Renseignez au moins l'adresse et la ville.</p>}
         </div>
-        {historique.length > 0 && (
-          <div className="carte rubrique-carte fiche-bien-historique" style={{ marginTop: 12 }}>
-            <strong>
-              <ClipboardList size={18} /> Historique des états des lieux ({historique.length})
-            </strong>
-            {historique.map((e) => (
-              <button key={e.id} className="resultat-bien" onClick={() => navigate(`/edl/${e.id}`)}>
-                <span>
-                  {e.reference} · {libelleActe(e)} · {formatDate(e.dateVisite)} · {e.statut === 'signe' ? 'signé' : 'en préparation'}
-                  {e.locataires.some((l) => l.nom.trim()) ? ` · ${e.locataires.filter((l) => l.nom.trim()).map((l) => l.nom).join(', ')}` : ''}
-                </span>
-                <ChevronRight size={18} />
-              </button>
-            ))}
-          </div>
-        )}
+        <div style={{ marginTop: 12 }}>
+          <HistoriqueBien
+            bien={b}
+            date={date}
+            avantAction={async () => {
+              window.clearTimeout(minuterie.current)
+              await enregistrerBien(b)
+              enAttente.current = null
+            }}
+          />
+        </div>
       </Section>
 
       <Section titre="Identification">
@@ -283,7 +275,7 @@ export default function FicheBien() {
 
       <div className="zone-danger">
         {message && <p className="dictee-erreur">{message}</p>}
-        <button className="bouton bouton-discret bouton-danger-texte" onClick={() => (historique.length ? setMessage('Cette fiche a des états des lieux : elle est conservée pour garder leur historique.') : setConfirmer(true))}>
+        <button className="bouton bouton-discret bouton-danger-texte" onClick={async () => ((await db.edls.where('bienId').equals(b.id).count()) ? setMessage('Cette fiche a des états des lieux : elle est conservée pour garder leur historique.') : setConfirmer(true))}>
           <Trash2 size={20} /> Supprimer cette fiche
         </button>
       </div>

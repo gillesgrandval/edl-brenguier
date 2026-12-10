@@ -183,7 +183,7 @@ export default function ChoixBien() {
                   {historique.map((e) => (
                     <button key={e.id} className="resultat-bien" onClick={() => navigate(`/edl/${e.id}`)}>
                       <span>
-                        {e.reference} · {libelleActe(e)} · {formatDate(e.dateVisite)} · {e.statut === 'signe' ? 'signé' : 'en préparation'}
+                        {e.reference} · {libelleActe(e)} · {formatDate(e.dateVisite)} · {e.historique ? `historique (PDF ${e.historique.source})` : e.statut === 'signe' ? 'signé' : 'en préparation'}
                       </span>
                       <ChevronRight size={18} />
                     </button>

@@ -27,11 +27,12 @@ export function evolution(entree: Element | undefined, sortie: Element): Evoluti
   return b > a ? 'degradation' : b < a ? 'mieux' : 'identique'
 }
 
-/** Prépare la sortie d'une entrée (de préférence signée). */
-export async function creerSortieDepuisEntree(entree: Edl, reference?: string): Promise<string> {
-  const maintenant = new Date().toISOString()
-  const e = normaliser(entree)
-  const vierge = (el: Element): Element => {
+/**
+ * Élément de la sortie, d'après celui de l'entrée (même identifiant : comparaison possible).
+ * `preRemplir` : l'état, les quantités, les trous et les observations de l'entrée sont repris,
+ * « à confirmer » sur place (« toujours le cas » ou correction) ; sinon le constat repart à zéro.
+ */
+export function elementPourSortie(el: Element, preRemplir = false): Element {
     const v: Element = {
       id: el.id,
       libelle: el.libelle,
@@ -48,11 +49,27 @@ export async function creerSortieDepuisEntree(entree: Edl, reference?: string): 
       // Nombre constaté à l'entrée : repris, mais à vérifier à la sortie.
       if (el.quantite !== undefined) v.quantiteSource = 'entree'
       // Mêmes unités (mêmes identifiants) que l'entrée, sans constatation.
-      if (el.unites?.length) v.unites = el.unites.map((u) => ({ id: u.id, reversible: u.reversible, marque: u.marque, photoIds: [] }))
+      if (el.unites?.length)
+        v.unites = el.unites.map((u) => ({ id: u.id, reversible: u.reversible, marque: u.marque, ...(preRemplir && u.etat ? { etat: u.etat } : {}), ...(preRemplir && u.fonctionnement ? { fonctionnement: u.fonctionnement } : {}), photoIds: [] }))
+    }
+    if (preRemplir) {
+      if (el.etat) v.etat = el.etat
+      if (el.fonctionnement) v.fonctionnement = el.fonctionnement
+      if (el.trousChevilles) v.trousChevilles = el.trousChevilles
+      if (el.observations.length) v.observations = [...el.observations]
+      if (el.localisation) v.localisation = el.localisation
+      if (el.commentaire) v.commentaire = el.commentaire
+      if (el.aNettoyer) v.aNettoyer = true
+      v.aConfirmer = true
     }
     return v
-  }
-  const pieces: Piece[] = e.pieces.map((p) => ({ id: p.id, modele: p.modele, nom: p.nom, dimensions: p.dimensions, elements: p.elements.map(vierge), photoIds: [] }))
+}
+
+/** Prépare la sortie d'une entrée (de préférence signée), éventuellement pré-remplie avec l'état d'entrée. */
+export async function creerSortieDepuisEntree(entree: Edl, reference?: string, options: { preRemplir?: boolean; dateVisite?: string } = {}): Promise<string> {
+  const maintenant = new Date().toISOString()
+  const e = normaliser(entree)
+  const pieces: Piece[] = e.pieces.map((p) => ({ id: p.id, modele: p.modele, nom: p.nom, dimensions: p.dimensions, elements: p.elements.map((el) => elementPourSortie(el, options.preRemplir)), photoIds: [] }))
   const d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
   const sortie: Edl = {
@@ -62,7 +79,7 @@ export async function creerSortieDepuisEntree(entree: Edl, reference?: string): 
     typeBien: e.typeBien,
     meuble: e.meuble,
     statut: 'brouillon',
-    dateVisite: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    dateVisite: options.dateVisite ?? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
     creeLe: maintenant,
     modifieLe: maintenant,
     edlEntreeId: e.id,

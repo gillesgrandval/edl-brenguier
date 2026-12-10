@@ -41,15 +41,18 @@ function bienDepuisDocument(doc: DocumentLu): Bien {
   const typologie = v(doc.typologie)
   const categorie: CategorieBien = /^V/.test(typologie ?? '') ? 'villa' : 'appartement'
   const etage = v(doc.etage)
+  const libelleEtage = etage ? (/^(0|RDC)$/i.test(etage) ? 'Rez-de-chaussée' : etage === '1' ? '1er étage' : `${etage}e étage`) : undefined
   return {
     ...b,
+    // Référence lisible, comme les fiches du patrimoine du groupe : « 1er étage · T2 · 35 m² ».
+    reference: [categorie === 'villa' ? 'Villa' : libelleEtage, typologie, v(doc.surface) ? `${v(doc.surface)} m²` : undefined].filter(Boolean).join(' · ') || undefined,
     categorie,
     ...(typologie ? { typologie, nbPieces: typologie.replace(/^\D+/, '') } : {}),
     adresse: casse(v(doc.adresse) ?? ''),
     codePostal: v(doc.codePostal) ?? '',
     ville: casse(v(doc.ville) ?? ''),
     residence: casse(v(doc.adresse) ?? ''),
-    ...(etage ? { etage: /^(0|RDC)$/i.test(etage) ? 'Rez-de-chaussée' : etage === '1' ? '1er étage' : `${etage}e étage` } : {}),
+    ...(libelleEtage ? { etage: libelleEtage } : {}),
     ...(v(doc.surface) ? { surface: v(doc.surface) } : {}),
     ...(v(doc.bailleur) ? { societe: casse(v(doc.bailleur)!) } : {}),
     pieces: doc.pieces.map((p) => ({ modele: modeleDePiece(p.nom, p.elements), nom: p.nom })),

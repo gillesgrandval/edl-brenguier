@@ -19,6 +19,7 @@ import {
   ArrowRightLeft,
   Link2,
   Calculator,
+  History,
 } from 'lucide-react'
 import { db } from '../db/base'
 import type { Edl } from '../db/types'
@@ -38,6 +39,7 @@ import { bienDepuisEdl } from '../db/patrimoine'
 import { creerSortieDepuisEntree } from '../db/sortie'
 import { creerVisiteDepuisEntree } from '../db/visite'
 import { chiffrable } from '../db/chiffrage'
+import { nbAConfirmer } from '../db/reference'
 import { totaux } from '../chiffrage/proposition'
 
 /** Vue d'ensemble d'un état des lieux : on y voit d'un coup d'œil ce qui reste à faire. */
@@ -202,7 +204,7 @@ export default function TableauDeBord() {
           className="carte tuile-ligne"
           style={{ marginBottom: 12 }}
           onClick={async () => {
-            const id = await creerSortieDepuisEntree(edl)
+            const id = await creerSortieDepuisEntree(edl, undefined, { preRemplir: true })
             navigate(`/edl/${id}`)
           }}
         >
@@ -211,7 +213,7 @@ export default function TableauDeBord() {
           </span>
           <span className="tuile-ligne-texte">
             <strong>Préparer l'état des lieux de sortie</strong>
-            <span className="texte-doux">Mêmes pièces et éléments, locataires et compteurs repris ; l'entrée est rappelée sur chaque élément</span>
+            <span className="texte-doux">Chaque élément arrive avec son état d'entrée, à confirmer (« toujours le cas ») ou corriger ; comparaison et chiffrage automatiques</span>
           </span>
           <ChevronRight />
         </button>
@@ -354,13 +356,22 @@ export default function TableauDeBord() {
 /** Rappels visibles tant que l'état des lieux n'est pas signé. */
 function Rappels({ edl, onOuvrir }: { edl: Edl; onOuvrir: (chemin: string) => void }) {
   const compteurs = (edl.compteurs ?? []).filter((c) => !compteurFait(c))
-  if (!compteurs.length && edl.typeActe !== 'a_definir') return null
+  const aConfirmer = nbAConfirmer(edl)
+  if (!compteurs.length && edl.typeActe !== 'a_definir' && !aConfirmer) return null
   return (
     <div className="rappels">
       {edl.typeActe === 'a_definir' && (
         <button className="carte rappel" onClick={() => onOuvrir('infos')}>
           <CircleAlert size={20} /> <span>Type d'état des lieux à définir (entrée, sortie…)</span> <ChevronRight size={18} />
         </button>
+      )}
+      {aConfirmer > 0 && (
+        <div className="carte rappel">
+          <History size={20} />
+          <span>
+            {aConfirmer} élément{aConfirmer > 1 ? 's' : ''} repris de l'état précédent à confirmer ou corriger (pièces ci-dessous)
+          </span>
+        </div>
       )}
       {compteurs.length > 0 && (
         <button className="carte rappel" onClick={() => onOuvrir('compteurs')}>

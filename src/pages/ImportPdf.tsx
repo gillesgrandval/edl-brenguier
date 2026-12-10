@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AlertTriangle, ArrowLeft, Calculator, Check, ChevronLeft, ChevronRight, CircleX, Eye, FileUp, Loader2, ShieldCheck } from 'lucide-react'
 import { db, demanderStockagePersistant } from '../db/base'
@@ -30,6 +30,8 @@ const code = (e?: string) => ETATS.find((x) => x.cle === e)?.code ?? '?'
  */
 export default function ImportPdf() {
   const navigate = useNavigate()
+  // Ouvert depuis la fiche d'un bien : ce bien est choisi d'office.
+  const bienDeLaFiche = useSearchParams()[0].get('bien') ?? undefined
   const [etape, setEtape] = useState<Etape>('choix')
   const [fichier, setFichier] = useState<File>()
   const [pdf, setPdf] = useState<DocumentPdf>()
@@ -38,7 +40,7 @@ export default function ImportPdf() {
   const [erreur, setErreur] = useState<string>()
   const [doublon, setDoublon] = useState<Edl>()
   const [page, setPage] = useState(1)
-  const [bienChoisi, setBienChoisi] = useState<string | null>()
+  const [bienChoisi, setBienChoisi] = useState<string | null | undefined>(bienDeLaFiche)
   const [entreeId, setEntreeId] = useState<string>()
   const [resultat, setResultat] = useState<Edl>()
   const entree = useRef<HTMLInputElement>(null)
@@ -111,7 +113,7 @@ export default function ImportPdf() {
                 setEtape('choix')
                 setDoc(undefined)
                 setResultat(undefined)
-                setBienChoisi(undefined)
+                setBienChoisi(bienDeLaFiche)
                 setEntreeId(undefined)
               }}
             >
@@ -179,7 +181,13 @@ function Validation(props: {
 }) {
   const { doc, setDoc, pdf } = props
   const biens = useLiveQuery(() => db.biens.toArray(), [])
-  const candidats = useMemo(() => (biens ? rapprocherBien(doc, biens).slice(0, 5) : []), [biens, doc])
+  const candidats = useMemo(() => {
+    if (!biens) return []
+    const c = rapprocherBien(doc, biens).slice(0, 5)
+    // Bien choisi depuis sa fiche : toujours proposé, même si l'adresse du PDF diffère.
+    const force = props.bienChoisi && props.bienChoisi !== 'nouveau' ? biens.find((b) => b.id === props.bienChoisi) : undefined
+    return force && !c.some((x) => x.bien.id === force.id) ? [{ bien: force, score: 0, raisons: ['bien choisi depuis sa fiche'] }, ...c] : c
+  }, [biens, doc, props.bienChoisi])
   const [enCours, setEnCours] = useState(false)
   const [erreur, setErreur] = useState<string>()
   const [piecesOuvertes, setPiecesOuvertes] = useState<string | null>(null)

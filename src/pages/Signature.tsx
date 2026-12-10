@@ -25,6 +25,7 @@ import { compteurFait, etatRubriques, infosManquantes, normaliser, progressionPi
 import { empreinteLisible, signatairesAttendus, signerEdl, verifierEmpreinte, type SignatureSaisie } from '../db/cloture'
 import type { Edl, Signataire } from '../db/types'
 import { libelleActe, formatDate } from '../libelles'
+import { nbAConfirmer } from '../db/reference'
 import { Champ, Confirmation, Interrupteur, Section } from '../components/ui'
 import { BoutonDictee } from '../components/Dictee'
 import PaveSignature from '../components/PaveSignature'
@@ -230,7 +231,9 @@ function AvantSignature({ id }: { id: string }) {
   const manquantes = attendus.filter((s) => !complet(s))
   const acteADefinir = edl.typeActe === 'a_definir'
   const compteursAFaire = (edl.compteurs ?? []).filter((c) => !compteurFait(c))
-  const pret = manquantes.length === 0 && certifie && attendus.some((s) => s.role === 'locataire') && !acteADefinir && (!avecJumeau || controleOk)
+  // Éléments repris de l'état précédent : chacun doit être confirmé ou corrigé avant la signature.
+  const aConfirmer = nbAConfirmer(edl)
+  const pret = manquantes.length === 0 && certifie && attendus.some((s) => s.role === 'locataire') && !acteADefinir && (!avecJumeau || controleOk) && aConfirmer === 0
   const preneur = edl.typeBien === 'local' ? 'preneur' : 'locataire'
 
   async function signer() {
@@ -344,7 +347,7 @@ function AvantSignature({ id }: { id: string }) {
         </button>
         {!pret && !enCours && (
           <p className="texte-doux" style={{ textAlign: 'center' }}>
-            {avecJumeau && !controleOk ? 'Attendez la fin du contrôle anti-fuite (ou corrigez ce qu’il signale).' : acteADefinir ? 'Choisissez d’abord le type d’état des lieux (entrée, sortie…) dans les informations générales.' : manquantes.length ? `Signature${manquantes.length > 1 ? 's' : ''} attendue${manquantes.length > 1 ? 's' : ''} : ${manquantes.map((m) => m.nom).join(', ')}.` : 'Cochez la déclaration ci-dessus.'}
+            {aConfirmer ? `${aConfirmer} élément${aConfirmer > 1 ? 's' : ''} repris de l’état précédent ${aConfirmer > 1 ? 'restent' : 'reste'} à confirmer ou corriger dans les pièces.` : avecJumeau && !controleOk ? 'Attendez la fin du contrôle anti-fuite (ou corrigez ce qu’il signale).' : acteADefinir ? 'Choisissez d’abord le type d’état des lieux (entrée, sortie…) dans les informations générales.' : manquantes.length ? `Signature${manquantes.length > 1 ? 's' : ''} attendue${manquantes.length > 1 ? 's' : ''} : ${manquantes.map((m) => m.nom).join(', ')}.` : 'Cochez la déclaration ci-dessus.'}
           </p>
         )}
       </Section>

@@ -128,6 +128,22 @@ Bouton **corbeille** à droite de chaque état des lieux dans la liste, ou en ba
 
 La vétusté suit la grille des Paramètres. Les montants sont des estimations, sous réserve de devis ou de factures.
 
+## Historique d'un bien et préparation de la sortie
+
+Dans la **fiche du bien** (Patrimoine → le bien), la carte **Historique** regroupe ses états des lieux par **occupation** : chaque locataire, avec son entrée, sa sortie, la durée et le chiffrage. Les états des lieux faits dans l'application et ceux importés d'anciens PDF y figurent ensemble.
+- L'**état de référence** indique l'état des lieux le plus récent connu. C'est lui qui pré-remplit la prochaine visite.
+- **Occupation en cours** : deux boutons apparaissent.
+  - **« Préparer la sortie de … »**, à la date choisie en haut de la fiche ;
+  - **« Visite commune »**, si le nouveau locataire entre le même jour.
+- **« Importer un ancien état des lieux (PDF) pour ce bien »** : le bien est déjà choisi.
+- **Sortie terminée** : le montant du chiffrage est affiché, avec **« Chiffrer les travaux »** ou **« Voir »**.
+
+**Sortie pré-remplie** : qu'elle soit préparée depuis la fiche du bien ou depuis le tableau de bord d'une entrée (faite dans l'application ou importée d'un PDF), chaque élément arrive avec son **état d'entrée**, ses quantités, ses trous de chevilles et ses observations, marqué « À confirmer ». Sur place :
+- **« Toujours le cas »** si rien n'a changé ;
+- sinon, corrigez.
+
+Un rappel indique combien d'éléments restent à vérifier. **La signature n'est possible qu'une fois tout confirmé ou corrigé.** Le comparatif et le chiffrage se font ensuite automatiquement.
+
 ## Importer un ancien état des lieux (PDF)
 
 **Patrimoine** → **« Importer un ancien état des lieux (PDF) »** → choisissez le PDF (entrée ou sortie). Il est lu **sur la tablette** : rien n'est envoyé.
