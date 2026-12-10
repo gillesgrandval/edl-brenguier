@@ -45,6 +45,8 @@ export default function Signature() {
   const enBase = useLiveQuery(async () => (id ? ((await db.edls.get(id)) ?? null) : null), [id])
   if (enBase === undefined) return <Chargement />
   if (enBase === null) return <Chargement introuvable />
+  // Un état des lieux historique (ancien PDF) n'a pas de signature dans l'application : retour au tableau de bord.
+  if (enBase.historique) return <Navigate to={`/edl/${enBase.id}`} replace />
   // Une visite commune ne se signe pas : elle devient d'abord deux états des lieux distincts.
   if (enBase.commune) return <Navigate to={`/edl/${enBase.id}/terminer`} replace />
   return enBase.statut === 'signe' ? <VueSignee edl={normaliser(enBase)} /> : <AvantSignature id={enBase.id} />

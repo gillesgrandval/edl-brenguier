@@ -93,7 +93,7 @@ export async function mettreALaCorbeille(id: string, motif?: string): Promise<vo
   await db.transaction('rw', db.edls, db.journal, async () => {
     const e = await db.edls.get(id)
     if (!e) throw new Error('État des lieux introuvable.')
-    if (e.statut === 'signe') throw new Error('Un état des lieux signé ne peut pas être supprimé : il peut seulement être annulé.')
+    if (e.statut === 'signe' && !e.historique) throw new Error('Un état des lieux signé ne peut pas être supprimé : il peut seulement être annulé.')
     const le = new Date().toISOString()
     await db.edls.update(id, { corbeille: { le, ...(motif?.trim() ? { motif: motif.trim() } : {}) }, modifieLe: le })
     await journaliser('corbeille', descriptionEdl(e), motif?.trim() || undefined, id)
@@ -116,7 +116,7 @@ export async function supprimerDefinitivement(id: string, code: string): Promise
   if (!(await verifierCode(code))) throw new Error('Code incorrect.')
   const e = await db.edls.get(id)
   if (!e) return
-  if (e.statut === 'signe') throw new Error('Un état des lieux signé ne peut pas être supprimé.')
+  if (e.statut === 'signe' && !e.historique) throw new Error('Un état des lieux signé ne peut pas être supprimé.')
   if (!e.corbeille) throw new Error("Mettez d'abord l'état des lieux à la corbeille.")
   await supprimerEdl(id)
   await journaliser('suppression_definitive', descriptionEdl(e), e.corbeille.motif, id)

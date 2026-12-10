@@ -17,6 +17,7 @@ import Corbeille from './pages/Corbeille'
 import TerminerVisite from './pages/TerminerVisite'
 import SignerVisite from './pages/SignerVisite'
 import Chiffrage from './pages/Chiffrage'
+import ImportPdf from './pages/ImportPdf'
 import { BoiteAuxLettres, Cles, Compteurs, Detecteur, Observations } from './pages/Rubriques'
 import MiseAJour from './components/MiseAJour'
 import logoSignatureBlanc from './assets/charte/logo-signature-blanc.png'
@@ -66,6 +67,7 @@ export default function App() {
           <Route path="/corbeille" element={<Corbeille />} />
           <Route path="/patrimoine" element={<Patrimoine />} />
           <Route path="/patrimoine/import" element={<ImportExcel />} />
+          <Route path="/patrimoine/import-pdf" element={<ImportPdf />} />
           <Route path="/patrimoine/:id" element={<FicheBien />} />
           <Route path="/edl/:id" element={<TableauDeBord />} />
           <Route path="/edl/:id/infos" element={<Infos />} />

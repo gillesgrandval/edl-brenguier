@@ -211,6 +211,7 @@ function CarteEdl({ edl, annule, onOuvrir, onSupprimer }: { edl: Edl; annule?: b
         <div className="carte-edl-haut">
           <span className="reference">{edl.reference}</span>
           <Badge ton={edl.typeActe === 'sortie' ? 'bronze' : 'encre'}>{libelleActe(edl)}</Badge>
+          {edl.historique && <Badge>Historique (PDF)</Badge>}
           <Badge ton={tonStatut}>{LIBELLE_STATUT[edl.statut]}</Badge>
           {annule && <Badge ton="orange">Annulé</Badge>}
         </div>

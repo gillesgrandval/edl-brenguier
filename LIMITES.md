@@ -27,6 +27,13 @@ Ce que l'application ne fait pas, ou fait avec des réserves. À connaître avan
 - L'analyse de la dictée reconnaît des phrases simples ; tout ce qui n'est pas compris est conservé en commentaire de la pièce.
 - **La lecture automatique des index** fonctionne bien sur les écrans numériques nets et les compteurs à rouleaux propres. Elle est peu fiable sur les compteurs anciens, rayés ou photographiés de biais : tracer un cadre autour des chiffres, ou saisir l'index. Le chiffre proposé doit **toujours être vérifié**.
 
+## Import d'anciens états des lieux (PDF)
+
+- La lecture détaillée (pièces, éléments, états) est faite pour la mise en page **Opéra Groupe** (2015 à 2026). Les autres modèles de PDF donnent surtout les informations générales, à compléter.
+- Les PDF **scannés** sont lus par reconnaissance de caractères en anglais : les accents peuvent être mal lus, et le détail des pièces n'est pas repris.
+- Les noms des locataires sont toujours à vérifier (découpage de plusieurs noms sur une ligne).
+- Le PDF d'origine est conservé sur la tablette et dans les sauvegardes : prévoir la place (1 à 10 Mo par document).
+
 ## Chiffrage
 
 - La proposition de chiffrage est une **aide** : elle doit être relue. Les surfaces sont estimées d'après le type de pièce (pas de métré), et certains ouvrages restent « sur devis ».

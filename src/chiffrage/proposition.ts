@@ -36,7 +36,7 @@ export function aChiffrer(avant: Etat | undefined, apres: Etat | undefined): boo
 }
 
 /** Murs et plafonds : marques légères → lessivage ; écaillé, taches, fissures, état mauvais → peinture. */
-const ABIME = /ecaill|tache|fissur|trou|degrad|arrach|decoll|griffe|impact|noirci|moisiss|application peinture|cloque|humid/
+const ABIME = /ecaill|tache|fissur|degrad|arrach|decoll|griffe|impact|noirci|moisiss|application peinture|cloque|humid/
 
 /** Surfaces types (m²) par pièce, faute de métré : à ajuster sur place. */
 const SURFACES: Record<string, { murs: number; plafond: number; sol: number }> = {
@@ -140,7 +140,7 @@ export function proposerChiffrage(sortie: Edl, entree: Edl | null | undefined, g
     const modele = modeleDe.get(el.id) ?? 'autre'
     const part = Math.max(0, Math.min(100, 100 - l.vetuste))
     const base = { piece: l.piece, elementId: el.id }
-    if (/climati/.test(t) && (el.quantite ?? 1) > 0 && el.etat !== 'absent') clim = true
+    if (/climati/.test(t) && (el.quantite ?? 1) > 0) clim = true
     if (!l.entree) continue // élément ajouté depuis l'entrée : rien à comparer
 
     // 1. Trous de chevilles supplémentaires.

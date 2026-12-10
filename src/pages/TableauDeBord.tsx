@@ -33,6 +33,7 @@ import BlocPieces from '../components/BlocPieces'
 import BlocRubriques from '../components/BlocRubriques'
 import BoutonsRapport from '../components/BoutonsRapport'
 import MiseAJourFiche from '../components/MiseAJourFiche'
+import DocumentOrigine from '../components/DocumentOrigine'
 import { bienDepuisEdl } from '../db/patrimoine'
 import { creerSortieDepuisEntree } from '../db/sortie'
 import { creerVisiteDepuisEntree } from '../db/visite'
@@ -83,7 +84,7 @@ export default function TableauDeBord() {
           </div>
           <h1>{adresseCourte(edl)}</h1>
           <p className="texte-doux">
-            {nomsLocataires(edl)} · {formatDate(edl.dateVisite, true)}
+            {nomsLocataires(edl)} · {formatDate(edl.dateVisite, !edl.historique)}
           </p>
         </div>
       </div>
@@ -265,7 +266,14 @@ export default function TableauDeBord() {
 
       <BlocRubriques edl={edl} />
 
-      {edl.commune ? (
+      {edl.historique ? (
+        <Section titre="Document d'origine">
+          <p className="texte-doux" style={{ marginTop: 0 }}>
+            État des lieux historique, importé d'un ancien PDF : consultable, non modifiable. Il sert de référence pour la sortie suivante (comparaison et chiffrage).
+          </p>
+          <DocumentOrigine edl={edl} />
+        </Section>
+      ) : edl.commune ? (
         <Section titre="Fin de la visite">
           <button className="carte tuile-ligne" onClick={() => navigate(`/edl/${edl.id}/terminer`)}>
             <span className="tuile-ligne-icone">
@@ -313,7 +321,7 @@ export default function TableauDeBord() {
       {!edl.corbeille && (
         <div className="zone-danger">
           <button className="bouton bouton-discret bouton-danger-texte" onClick={() => setConfirmer(true)}>
-            {edl.statut !== 'signe' ? (
+            {edl.statut !== 'signe' || edl.historique ? (
               <>
                 <Trash2 size={20} /> Supprimer cet état des lieux
               </>
@@ -335,7 +343,7 @@ export default function TableauDeBord() {
           edl={edl}
           onFermer={() => setConfirmer(false)}
           onFait={() => {
-            if (edl.statut !== 'signe') navigate('/', { replace: true })
+            if (edl.statut !== 'signe' || edl.historique) navigate('/', { replace: true })
           }}
         />
       )}

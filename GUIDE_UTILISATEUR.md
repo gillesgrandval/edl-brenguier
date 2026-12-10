@@ -128,6 +128,26 @@ Bouton **corbeille** à droite de chaque état des lieux dans la liste, ou en ba
 
 La vétusté suit la grille des Paramètres. Les montants sont des estimations, sous réserve de devis ou de factures.
 
+## Importer un ancien état des lieux (PDF)
+
+**Patrimoine** → **« Importer un ancien état des lieux (PDF) »** → choisissez le PDF (entrée ou sortie). Il est lu **sur la tablette** : rien n'est envoyé.
+
+1. **Lecture** : pour un PDF Opéra Groupe, sont repris le type, la date, l'adresse, l'étage, la typologie, la surface, les parties, les compteurs, les clés, et pièce par pièce chaque élément avec son état, sa quantité, ses trous de chevilles et ses observations. Un PDF scanné est lu par reconnaissance de caractères : tout ce qui est trouvé est « incertain ».
+2. **Vérification** : à gauche, la page du PDF d'origine ; à droite, chaque information avec son statut :
+   - **Identifiée** : lue avec certitude ;
+   - **Incertaine** : à vérifier puis **Valider** (les noms des locataires le sont toujours) ;
+   - **Manquante** : à saisir si besoin ;
+   - **Validée** : confirmée ou corrigée par vous.
+
+   Le bouton **« p. 3 »** à côté d'une information affiche la page où elle a été lue. Touchez une pièce pour voir ses éléments.
+3. **Rattachement** : l'application propose le bien du patrimoine correspondant (même adresse, étage, surface, numéro de compteur), ou la création d'une fiche.
+4. **Pour une sortie** : choisissez l'**entrée à comparer**, c'est-à-dire l'entrée du même bien, importée ou faite dans l'application. Importez donc d'abord l'entrée, puis la sortie.
+5. **Enregistrer** : l'état des lieux devient un **état des lieux historique**, marqué « Historique (PDF) ». Il est consultable, non modifiable, et le **PDF d'origine** reste ouvrable depuis son tableau de bord. L'état le plus récent devient la référence du bien, utilisée pour pré-remplir la prochaine visite.
+
+**Chiffrer les travaux d'une ancienne sortie** : après l'import d'une sortie reliée à son entrée, touchez **« Chiffrer les travaux »** (ou « Chiffrage de la remise en état » sur son tableau de bord). La proposition, les ajustements, la négociation et le document PDF fonctionnent comme pour une sortie faite dans l'application.
+
+Un import peut être supprimé (corbeille), comme un brouillon : le PDF d'origine conservé sur la tablette est alors effacé avec lui.
+
 ## Chiffrage de la remise en état (sortie)
 
 Dès qu'une sortie est comparée à une entrée (entrée signée dans l'application, ou état des lieux précédent repris d'un ancien PDF), son tableau de bord propose **« Chiffrage de la remise en état »**.

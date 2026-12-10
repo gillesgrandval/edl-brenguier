@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Building2, ChevronRight, FileSpreadsheet, Plus, Search, X } from 'lucide-react'
+import { Building2, ChevronRight, FileSpreadsheet, FileUp, Plus, Search, X } from 'lucide-react'
 import { db } from '../db/base'
 import { LIBELLE_CATEGORIE, bienVide, enregistrerBien } from '../db/patrimoine'
 import type { Bien } from '../db/types'
@@ -60,6 +60,9 @@ export default function Patrimoine() {
           </button>
           <button className="bouton bouton-discret" onClick={() => navigate('/patrimoine/import')}>
             <FileSpreadsheet size={20} /> Importer depuis Excel
+          </button>
+          <button className="bouton bouton-discret" onClick={() => navigate('/patrimoine/import-pdf')}>
+            <FileUp size={20} /> Importer un ancien état des lieux (PDF)
           </button>
         </div>
       </section>

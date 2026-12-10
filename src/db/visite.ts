@@ -64,7 +64,8 @@ export async function creerVisiteDepuisEntree(entree: Edl, dateVisite?: string):
 export async function precedentEtat(bien: Bien): Promise<{ type: 'application'; edl: Edl } | { type: 'pdf'; date: string; source: string } | null> {
   const entree = await entreePrecedente(bien.id)
   const ref = bien.etatReference
-  if (ref && (!entree || entree.dateVisite.slice(0, 10) < ref.date)) return { type: 'pdf', date: ref.date, source: ref.source }
+  // À date égale (entrée historique importée = état de référence du bien), on pré-remplit.
+  if (ref && (!entree || entree.dateVisite.slice(0, 10) <= ref.date)) return { type: 'pdf', date: ref.date, source: ref.source }
   return entree ? { type: 'application', edl: entree } : null
 }
 

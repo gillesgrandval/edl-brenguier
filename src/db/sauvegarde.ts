@@ -19,7 +19,7 @@
 
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { db, ecrireMeta, lireMeta } from './base'
-import type { Annulation, Bien, Edl, EntreeJournal, Entite, Meta, Photo, SignatureImage, Chiffrage } from './types'
+import type { Annulation, Bien, Edl, EntreeJournal, Entite, Meta, Photo, SignatureImage, Chiffrage, DocumentOrigine } from './types'
 
 const FORMAT = 'edl-brenguier-sauvegarde'
 export const CLE_DERNIERE = 'derniere-sauvegarde'
@@ -41,6 +41,8 @@ interface Donnees {
   annulations?: Annulation[]
   /** Chiffrages des sorties (absents des sauvegardes antérieures à la 1.7.0). */
   chiffrages?: Chiffrage[]
+  /** PDF d'origine des états des lieux importés (fichiers dans « documents/ ») — depuis la 1.8.0. */
+  documents?: Omit<DocumentOrigine, 'fichier'>[]
 }
 
 const octets = async (b: Blob) => new Uint8Array(await b.arrayBuffer())
@@ -53,7 +55,9 @@ export interface Avancement {
 export async function creerSauvegarde(avancement: Avancement = () => {}): Promise<{ blob: Blob; nom: string; resume: string }> {
   const [edls, biens, entites, meta, photos, signatures, journal, annulations] = await Promise.all([db.edls.toArray(), db.biens.toArray(), db.entites.toArray(), db.meta.toArray(), db.photos.toArray(), db.signatures.toArray(), db.journal.toArray(), db.annulations.toArray()])
   const chiffrages = await db.chiffrages.toArray()
+  const documents = await db.documents.toArray()
   const fichiers: Zippable = {}
+  for (const doc of documents) fichiers[`documents/${doc.id}.pdf`] = [await octets(doc.fichier), { level: 0 }]
   let i = 0
   for (const p of photos) {
     avancement(++i, photos.length + signatures.length)
@@ -81,6 +85,11 @@ export async function creerSauvegarde(avancement: Avancement = () => {}): Promis
     journal,
     annulations,
     chiffrages,
+    documents: documents.map((doc) => {
+      const sansFichier: Partial<DocumentOrigine> = { ...doc }
+      delete sansFichier.fichier
+      return sansFichier as Omit<DocumentOrigine, 'fichier'>
+    }),
   }
   fichiers['donnees.json'] = strToU8(JSON.stringify(donnees))
   const zip = zipSync(fichiers)
@@ -117,7 +126,11 @@ export async function restaurerSauvegarde(fichier: Blob): Promise<BilanRestaurat
   const bilan: BilanRestauration = { ajoutes: 0, misAJour: 0, inchanges: 0, signesProteges: 0, photos: 0 }
   const plusRecent = (a?: string, b?: string) => (a ?? '') > (b ?? '')
 
-  await db.transaction('rw', [db.edls, db.biens, db.entites, db.meta, db.photos, db.signatures, db.journal, db.annulations, db.chiffrages], async () => {
+  await db.transaction('rw', [db.edls, db.biens, db.entites, db.meta, db.photos, db.signatures, db.journal, db.annulations, db.chiffrages, db.documents], async () => {
+    for (const doc of d.documents ?? []) {
+      const octetsPdf = contenu[`documents/${doc.id}.pdf`]
+      if (octetsPdf && !(await db.documents.get(doc.id))) await db.documents.add({ ...doc, fichier: new Blob([octetsPdf as Uint8Array<ArrayBuffer>], { type: doc.type }) })
+    }
     // Journal : on ajoute les traces manquantes, sans jamais en retirer.
     for (const j of d.journal ?? []) if (!(await db.journal.get(j.id))) await db.journal.add(j)
     // Annulations : reprises si l'appareil n'en a pas déjà une pour cet état des lieux.

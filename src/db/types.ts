@@ -198,6 +198,11 @@ export interface Edl {
    * par deux états des lieux distincts (sortie et entrée).
    */
   commune?: VisiteCommune
+  /**
+   * État des lieux HISTORIQUE, importé d'un ancien PDF (non réalisé dans l'application) :
+   * consultable, non modifiable ; le PDF d'origine est conservé (table « documents »).
+   */
+  historique?: { documentId: string; source: string; fichier: string; mission?: string; importeLe: string }
   /** Éléments pré-remplis d'après un précédent état des lieux hors application (ancien PDF) : sa source et sa date. */
   referenceHistorique?: SourceReference
   /** État des lieux issu d'une visite commune : référence de la visite et document jumeau. */
@@ -512,4 +517,16 @@ export interface Chiffrage {
   motifNegociation?: string
   statut: 'proposition' | 'valide'
   valideLe?: string
+}
+
+/** Fichier d'origine conservé sur l'appareil (ancien état des lieux PDF importé). */
+export interface DocumentOrigine {
+  id: string
+  nom: string
+  type: string
+  taille: number
+  /** Empreinte SHA-256 du fichier (preuve d'intégrité, détection des doublons). */
+  empreinte: string
+  importeLe: string
+  fichier: Blob
 }

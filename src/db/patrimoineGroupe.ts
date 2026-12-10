@@ -51,11 +51,13 @@ export async function installerPatrimoineGroupe(phrase: string): Promise<Resulta
       const existant = await db.biens.get(b.id)
       if (existant && precedente && existant.modifieLe > precedente.installeLe) {
         // Fiche modifiée sur l'appareil : conservée, mais l'état détaillé du précédent état des lieux est mis à jour.
-        if (b.etatReference) await db.biens.put({ ...existant, etatReference: b.etatReference })
+        if (b.etatReference && (!existant.etatReference || existant.etatReference.date <= b.etatReference.date)) await db.biens.put({ ...existant, etatReference: b.etatReference })
         r.conservees++
         continue
       }
-      await db.biens.put({ ...b, creeLe: existant?.creeLe ?? maintenant, modifieLe: maintenant })
+      // Un état détaillé plus récent déjà sur l'appareil (ancien PDF importé ici) est conservé.
+      const etatReference = existant?.etatReference && (!b.etatReference || existant.etatReference.date > b.etatReference.date) ? existant.etatReference : b.etatReference
+      await db.biens.put({ ...b, ...(etatReference ? { etatReference } : {}), creeLe: existant?.creeLe ?? maintenant, modifieLe: maintenant })
       if (existant) r.misAJour++
       else r.ajoutes++
     }

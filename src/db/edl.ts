@@ -63,7 +63,9 @@ export async function enregistrerEdl(edl: Edl): Promise<void> {
 
 /** Supprime un état des lieux et toutes ses photos. */
 export async function supprimerEdl(id: string): Promise<void> {
-  await db.transaction('rw', db.edls, db.photos, db.signatures, async () => {
+  await db.transaction('rw', [db.edls, db.photos, db.signatures, db.documents], async () => {
+    const e = await db.edls.get(id)
+    if (e?.historique) await db.documents.delete(e.historique.documentId)
     await db.photos.where('edlId').equals(id).delete()
     await db.signatures.where('edlId').equals(id).delete()
     await db.edls.delete(id)

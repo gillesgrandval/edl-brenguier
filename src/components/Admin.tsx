@@ -119,7 +119,8 @@ export function DialogueSuppression({ edl, onFermer, onFait }: { edl: Edl; onFer
   const [erreur, setErreur] = useState('')
   const [enCours, setEnCours] = useState(false)
   if (annulation === undefined) return null
-  const signe = edl.statut === 'signe'
+  // Un état des lieux historique (ancien PDF importé) se supprime comme un brouillon : l'original reste le PDF.
+  const signe = edl.statut === 'signe' && !edl.historique
 
   async function agir(f: () => Promise<void>) {
     setErreur('')

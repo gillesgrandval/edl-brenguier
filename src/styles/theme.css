@@ -902,3 +902,25 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 @media (max-width: 640px) { .ligne-chiffrage-champs { grid-template-columns: 1fr 1fr; } }
 .saisie-alerte { border-color: var(--accent); background: color-mix(in srgb, var(--accent-clair) 35%, transparent); }
 .liste-ouvrages { max-height: 46vh; overflow: auto; margin-top: 12px; }
+
+/* --- Import d'un ancien état des lieux (PDF) --- */
+.import-pdf { max-width: 1400px; margin: 0 auto; }
+.import-colonnes { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 980px) { .import-colonnes { grid-template-columns: 1fr; } }
+.apercu-pdf { position: sticky; top: 8px; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); padding: 8px; }
+@media (max-width: 980px) { .apercu-pdf { position: static; } }
+.apercu-pdf-barre { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.apercu-pdf-page { display: block; max-width: 100%; border: 1px solid var(--trait); background: #fff; }
+.ligne-champ-import { padding: 8px 0; border-bottom: 1px solid var(--trait); }
+.ligne-champ-import:last-child { border-bottom: 0; }
+.ligne-champ-import-haut { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.ligne-champ-import-haut .champ-label { flex: 1; min-width: 120px; margin: 0; }
+.statut-manquant { background: var(--erreur-fond); color: var(--erreur-texte); border-color: var(--erreur-bord); }
+.statut-valide { background: var(--principal-clair); color: var(--principal); border-color: var(--principal); }
+.piece-import { padding: 0; margin-bottom: 8px; overflow: hidden; }
+.piece-import-titre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; padding: 10px 12px; background: none; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.piece-import-titre .texte-doux { flex: 1; min-width: 160px; }
+.table-import { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table-import td { padding: 4px 8px; border-top: 1px solid var(--trait); vertical-align: top; }
+.choix-radio { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; }
+.choix-radio input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
