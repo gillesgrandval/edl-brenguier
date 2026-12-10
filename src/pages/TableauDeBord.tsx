@@ -18,6 +18,7 @@ import {
   Undo2,
   ArrowRightLeft,
   Link2,
+  Calculator,
 } from 'lucide-react'
 import { db } from '../db/base'
 import type { Edl } from '../db/types'
@@ -35,6 +36,8 @@ import MiseAJourFiche from '../components/MiseAJourFiche'
 import { bienDepuisEdl } from '../db/patrimoine'
 import { creerSortieDepuisEntree } from '../db/sortie'
 import { creerVisiteDepuisEntree } from '../db/visite'
+import { chiffrable } from '../db/chiffrage'
+import { totaux } from '../chiffrage/proposition'
 
 /** Vue d'ensemble d'un état des lieux : on y voit d'un coup d'œil ce qui reste à faire. */
 export default function TableauDeBord() {
@@ -46,6 +49,7 @@ export default function TableauDeBord() {
   }, [id])
   const [confirmer, setConfirmer] = useState(false)
   const annulation = useLiveQuery(async () => (id ? ((await db.annulations.get(id)) ?? null) : null), [id])
+  const chiffrage = useLiveQuery(async () => (id ? ((await db.chiffrages.get(id)) ?? null) : null), [id])
   // Visite commune : document jumeau (pour proposer la signature groupée).
   const idJumeau = edl?.issuDeVisite?.autreId
   const jumeau = useLiveQuery(async () => (idJumeau ? ((await db.edls.get(idJumeau)) ?? null) : null), [idJumeau])
@@ -226,6 +230,20 @@ export default function TableauDeBord() {
           <span className="tuile-ligne-texte">
             <strong>Préparer une visite commune : sortie + nouvelle entrée</strong>
             <span className="texte-doux">Le nouveau locataire entre le jour de la sortie : une seule visite, deux états des lieux séparés</span>
+          </span>
+          <ChevronRight />
+        </button>
+      )}
+      {chiffrable(edl) && (
+        <button className="carte tuile-ligne" style={{ marginBottom: 12 }} onClick={() => navigate(`/edl/${edl.id}/chiffrage`)}>
+          <span className="tuile-ligne-icone">
+            <Calculator size={22} />
+          </span>
+          <span className="tuile-ligne-texte">
+            <strong>Chiffrage de la remise en état</strong>
+            <span className="texte-doux">
+              {chiffrage ? `${chiffrage.statut === 'valide' ? 'Validé' : 'Proposition'} : ${(chiffrage.montantNegocie ?? totaux(chiffrage.lignes).ttc).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })} TTC` : 'Proposition automatique d’après la comparaison avec l’entrée, ajustable, et document PDF'}
+            </span>
           </span>
           <ChevronRight />
         </button>

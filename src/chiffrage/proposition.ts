@@ -1,0 +1,212 @@
+/* ------------------------------------------------------------------
+   Proposition de chiffrage d'une sortie, d'après la comparaison avec
+   l'état des lieux d'entrée (ou l'état repris d'un ancien PDF).
+
+   Règles (inspirées des préconisations de retenue Opéra Groupe) :
+   - seul ce qui a CHANGÉ depuis l'entrée est chiffré : état dégradé,
+     trous de chevilles supplémentaires, élément « à nettoyer » à la sortie,
+     clés manquantes ;
+   - un élément identique à l'entrée ne coûte rien ;
+   - remplacement et remise en peinture : part du locataire après vétusté
+     (grille du Groupe) ; nettoyage et petites réparations : 100 % ;
+   - surfaces inconnues : surface type de la pièce, signalée « à ajuster » ;
+   - l'entretien annuel de la climatisation est proposé décoché (à cocher si
+     le locataire ne fournit pas l'attestation).
+   Tout reste modifiable : quantités, prix, part, lignes ajoutées ou retirées.
+   ------------------------------------------------------------------ */
+
+import { comparer, type LigneComparatif } from '../db/sortie'
+import type { Edl, Element, Etat, LigneChiffrage } from '../db/types'
+import { GRILLE_VETUSTE, type CategorieVetuste, type LigneGrille } from '../modeles/vetuste'
+import { ouvrage, type Ouvrage } from './bibliotheque'
+
+const sansAccents = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+const CODE: Record<Etat, string> = { neuf: 'NF', tres_bon: 'TB', bon: 'BE', use: 'EU', mauvais: 'ME', hs: 'HS', absent: 'NV' }
+const RANG: Partial<Record<Etat, number>> = { neuf: 0, tres_bon: 1, bon: 2, use: 3, mauvais: 4, hs: 5 }
+
+/**
+ * Dégradation à chiffrer : état moins bon qu'à l'entrée ET au moins « état d'usage ».
+ * Passer de « neuf » à « bon état » relève de l'usure normale (jamais imputable).
+ */
+export function aChiffrer(avant: Etat | undefined, apres: Etat | undefined): boolean {
+  const a = avant ? RANG[avant] : undefined
+  const b = apres ? RANG[apres] : undefined
+  return a !== undefined && b !== undefined && b > a && b >= RANG.use!
+}
+
+/** Murs et plafonds : marques légères → lessivage ; écaillé, taches, fissures, état mauvais → peinture. */
+const ABIME = /ecaill|tache|fissur|trou|degrad|arrach|decoll|griffe|impact|noirci|moisiss|application peinture|cloque|humid/
+
+/** Surfaces types (m²) par pièce, faute de métré : à ajuster sur place. */
+const SURFACES: Record<string, { murs: number; plafond: number; sol: number }> = {
+  entree: { murs: 15, plafond: 5, sol: 5 },
+  sejour: { murs: 30, plafond: 20, sol: 20 },
+  piece_vie_cuisine: { murs: 35, plafond: 25, sol: 25 },
+  cuisine: { murs: 10, plafond: 6, sol: 6 },
+  chambre: { murs: 25, plafond: 10, sol: 10 },
+  sdb: { murs: 8, plafond: 4, sol: 4 },
+  salle_eau_wc: { murs: 10, plafond: 5, sol: 5 },
+  wc: { murs: 6, plafond: 2, sol: 2 },
+  degagement: { murs: 15, plafond: 5, sol: 5 },
+}
+const surface = (modele: string) => SURFACES[modele] ?? { murs: 15, plafond: 8, sol: 8 }
+
+let compteur = 0
+const nouvelIdLigne = () => `l${Date.now().toString(36)}${(compteur++).toString(36)}${Math.random().toString(36).slice(2, 6)}`
+
+function ligne(o: Ouvrage, piece: string, quantite: number, partVetuste: number, extra: Partial<LigneChiffrage> = {}): LigneChiffrage {
+  return {
+    id: nouvelIdLigne(),
+    piece,
+    ouvrageId: o.id,
+    designation: o.designation,
+    quantite,
+    unite: o.unite,
+    prixHT: o.prixHT,
+    tva: o.tva,
+    partLocataire: o.vetuste ? partVetuste : 100,
+    inclus: true,
+    origine: 'proposition',
+    ...(o.prixHT === 0 ? { note: 'Montant à chiffrer (devis)' } : {}),
+    ...extra,
+  }
+}
+
+/** Ouvrages proposés pour un élément dégradé. */
+function ouvragesDegradation(el: Element, t: string, modele: string, grave: boolean): { o: Ouvrage; q: number; estimee?: boolean }[] {
+  const s = surface(modele)
+  if (/faience|credence/.test(t)) return /sticker|adhesif/.test(t) ? [{ o: ouvrage('stickers-credence'), q: 1 }] : [{ o: ouvrage('faience-reparation'), q: 1 }]
+  const abime = grave || ABIME.test(t)
+  if (/^murs?\b|\bmurs?\b/.test(t) && el.categorie === 'revetement')
+    return [{ o: ouvrage(!abime ? 'lessivage-mur' : grave ? 'peinture-mur-refection' : 'peinture-mur'), q: s.murs, estimee: true }]
+  if (/plafond/.test(t) && el.categorie === 'revetement') return [{ o: ouvrage(abime ? 'peinture-plafond' : 'lessivage-plafond'), q: s.plafond, estimee: true }]
+  if (/^sol\b|plinthe/.test(t)) return [{ o: ouvrage('sol-reparation'), q: 1 }]
+  if (/poutre/.test(t)) return [{ o: ouvrage('poutre-accroc'), q: 1 }]
+  if (/poignee/.test(t)) return [{ o: ouvrage(/fenetre|baie/.test(t) ? 'poignee-fenetre' : 'poignee-porte'), q: 1 }]
+  if (/placard/.test(t)) return [{ o: ouvrage(/rayon|etagere/.test(t) ? 'eclat-placard' : 'porte-placard'), q: 1 }]
+  if (/meuble/.test(t)) return [{ o: ouvrage('meuble-indemnite'), q: 1 }]
+  if (/fenetre|vitrage|baie|volet|velux/.test(t)) return [{ o: ouvrage('menuiserie-reparation'), q: 1 }]
+  if (/porte|encadrement/.test(t)) return [{ o: ouvrage(grave ? 'peinture-porte' : 'eclat-porte'), q: 1 }]
+  if (/plafonnier|applique|spot|douille|ampoule|luminaire|reglette|hublot/.test(t)) return [{ o: ouvrage('ampoule'), q: 1 }]
+  if (/prise/.test(t)) return [{ o: ouvrage('enjoliveur-prise'), q: 1 }]
+  if (/interrupteur|va-et-vient/.test(t)) return [{ o: ouvrage('enjoliveur-interrupteur'), q: 1 }]
+  if (/abattant/.test(t)) return [{ o: ouvrage('abattant'), q: 1 }]
+  if (/cuvette/.test(t)) return [{ o: ouvrage('detartrage-cuvette'), q: 1 }]
+  if (/mitigeur|robinet|melangeur/.test(t))
+    return /fuite/.test(t) || !/tartre/.test(t)
+      ? [{ o: ouvrage('fuite-mitigeur'), q: 1 }, ...(/tartre/.test(t) ? [{ o: ouvrage('detartrage-mitigeur'), q: 1 }] : [])]
+      : [{ o: ouvrage('detartrage-mitigeur'), q: 1 }]
+  if (/evier/.test(t)) return [{ o: ouvrage('rayure-evier'), q: 1 }]
+  if (/convecteur|radiateur|chauffe|seche|cumulus|clim/.test(t)) return [{ o: ouvrage('chauffage-reparation'), q: 1 }]
+  return [{ o: ouvrage('remise-en-etat'), q: 1 }]
+}
+
+/** Ouvrages de nettoyage pour un élément « à nettoyer » à la sortie. */
+function ouvragesNettoyage(el: Element, t: string, modele: string): { o: Ouvrage; q: number; estimee?: boolean }[] {
+  const s = surface(modele)
+  if (/^sol\b/.test(t)) return [{ o: ouvrage('lavage-sol'), q: s.sol, estimee: true }]
+  if (/^murs?\b/.test(t) && el.categorie === 'revetement') return [{ o: ouvrage('lessivage-mur'), q: s.murs, estimee: true }]
+  if (/plafond/.test(t) && el.categorie === 'revetement') return [{ o: ouvrage('lessivage-plafond'), q: s.plafond, estimee: true }]
+  if (/velux/.test(t)) return [{ o: ouvrage('nettoyage-velux'), q: 1 }]
+  if (/fenetre|vitrage|baie/.test(t)) return [{ o: ouvrage(/adhesif/.test(t) ? 'adhesif-fenetre' : 'nettoyage-fenetre'), q: 1 }]
+  if (/cuvette|wc/.test(t)) return [{ o: ouvrage('detartrage-cuvette'), q: 1 }]
+  if (/mitigeur|robinet/.test(t)) return [{ o: ouvrage('detartrage-mitigeur'), q: 1 }]
+  if (/encadrement/.test(t)) return [{ o: ouvrage('nettoyage-encadrement'), q: 1 }]
+  return [{ o: ouvrage('nettoyage-ponctuel'), q: 1 }]
+}
+
+const texteElement = (el: Element) => sansAccents(`${el.libelle} ${el.nature ?? ''} ${el.commentaire ?? ''} ${el.observations.join(' ')}`)
+
+function motif(l: LigneComparatif, extra?: string): string {
+  const avant = l.entree?.etat ? CODE[l.entree.etat] : '—'
+  const apres = l.element.etat ? CODE[l.element.etat] : '—'
+  const obs = [...l.element.observations, l.element.commentaire].filter(Boolean).join(', ')
+  return [`${avant} → ${apres}`, extra, obs].filter(Boolean).join(' · ')
+}
+
+/**
+ * Propose les lignes de chiffrage d'une sortie.
+ * `entree` : état des lieux d'entrée de l'application (null si la comparaison se fait avec un ancien PDF).
+ */
+export function proposerChiffrage(sortie: Edl, entree: Edl | null | undefined, grille: Record<CategorieVetuste, LigneGrille> = GRILLE_VETUSTE): LigneChiffrage[] {
+  const modeleDe = new Map(sortie.pieces.flatMap((p) => p.elements.map((e) => [e.id, p.modele] as const)))
+  const lignes: LigneChiffrage[] = []
+  let clim = false
+
+  for (const l of comparer(sortie, entree, grille)) {
+    const el = l.element
+    const t = texteElement(el)
+    const modele = modeleDe.get(el.id) ?? 'autre'
+    const part = Math.max(0, Math.min(100, 100 - l.vetuste))
+    const base = { piece: l.piece, elementId: el.id }
+    if (/climati/.test(t) && (el.quantite ?? 1) > 0 && el.etat !== 'absent') clim = true
+    if (!l.entree) continue // élément ajouté depuis l'entrée : rien à comparer
+
+    // 1. Trous de chevilles supplémentaires.
+    const trous = (el.trousChevilles ?? 0) - (l.entree.trousChevilles ?? 0)
+    if (trous > 0) {
+      const lieu = /encadrement/.test(t) ? ' sur encadrement de porte' : /placard/.test(t) ? " à l'intérieur du placard" : /plafond/.test(t) ? ' en plafond' : /^murs?\b/.test(t) ? ' sur mur peint ou tapissé' : ''
+      const o = ouvrage('rebouchage-cheville')
+      lignes.push(ligne(o, l.piece, trous, part, { ...base, designation: o.designation + lieu, motif: `${trous} trou(s) de cheville de plus qu'à l'entrée` }))
+    }
+
+    // 2. État dégradé depuis l'entrée.
+    if (aChiffrer(l.entree.etat, el.etat)) {
+      const grave = el.etat === 'mauvais' || el.etat === 'hs'
+      for (const { o, q, estimee } of ouvragesDegradation(el, t, modele, grave))
+        lignes.push(ligne(o, l.piece, q, part, { ...base, motif: motif(l), ...(estimee ? { quantiteEstimee: true, note: 'Surface estimée : à ajuster' } : {}) }))
+    }
+
+    // 3. Nettoyage demandé à la sortie (non déjà relevé à l'entrée).
+    if (el.aNettoyer && !l.entree.aNettoyer)
+      for (const { o, q, estimee } of ouvragesNettoyage(el, t, modele)) lignes.push(ligne(o, l.piece, q, part, { ...base, motif: 'À nettoyer à la sortie', ...(estimee ? { quantiteEstimee: true, note: 'Surface estimée : à ajuster' } : {}) }))
+  }
+
+  // 4. Clés manquantes (par rapport à l'entrée de l'application).
+  for (const c of sortie.cles ?? []) {
+    const remis = entree?.cles?.find((x) => x.id === c.id)?.nombre
+    if (remis === undefined || c.nombre >= remis) continue
+    const manque = remis - c.nombre
+    const t = sansAccents(c.libelle)
+    const o = ouvrage(/bo[iî]te|bal\b/.test(t) ? 'cle-bal' : /badge|bip|emetteur|telecommande/.test(t) ? 'badge' : 'cle-porte')
+    lignes.push(ligne(o, 'Clés', manque, 100, { designation: `${o.designation} (${c.libelle})`, motif: `${remis} remise(s) à l'entrée, ${c.nombre} restituée(s)` }))
+  }
+
+  // 5. Climatisation : entretien annuel à la charge du locataire, proposé décoché.
+  if (clim)
+    lignes.push(
+      ligne(ouvrage('entretien-clim'), 'Logement', 1, 100, {
+        inclus: false,
+        motif: 'Équipement présent',
+        note: "À cocher si le locataire ne fournit pas l'attestation d'entretien annuel",
+      }),
+    )
+  return lignes
+}
+
+// --- Totaux -----------------------------------------------------------
+
+const arrondi = (n: number) => Math.round(n * 100) / 100
+
+export function montantsLigne(l: Pick<LigneChiffrage, 'quantite' | 'prixHT' | 'partLocataire' | 'tva'>) {
+  const ht = arrondi(l.quantite * l.prixHT * (l.partLocataire / 100))
+  return { ht, tva: arrondi((ht * l.tva) / 100), ttc: arrondi(ht * (1 + l.tva / 100)) }
+}
+
+export function totaux(lignes: LigneChiffrage[]) {
+  const comptees = lignes.filter((l) => l.inclus)
+  const parTva = new Map<number, { base: number; tva: number }>()
+  let ht = 0
+  for (const l of comptees) {
+    const m = montantsLigne(l)
+    ht += m.ht
+    const t = parTva.get(l.tva) ?? { base: 0, tva: 0 }
+    t.base += m.ht
+    t.tva += m.tva
+    parTva.set(l.tva, t)
+  }
+  const tvas = [...parTva].sort((a, b) => a[0] - b[0]).map(([taux, v]) => ({ taux, base: arrondi(v.base), tva: arrondi(v.tva) }))
+  const ttc = arrondi(ht + tvas.reduce((s, v) => s + v.tva, 0))
+  return { ht: arrondi(ht), tvas, ttc, aChiffrer: comptees.filter((l) => l.prixHT === 0).length }
+}

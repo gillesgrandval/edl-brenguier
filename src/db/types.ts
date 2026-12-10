@@ -466,3 +466,50 @@ export interface Bien {
   creeLe: string
   modifieLe: string
 }
+
+// =====================================================================
+// Chiffrage de la remise en état (sortie)
+// =====================================================================
+
+/** Ligne d'un chiffrage : un ouvrage de remise en état, sa quantité, son prix et la part du locataire. */
+export interface LigneChiffrage {
+  id: string
+  /** Pièce (ou « Clés », « Logement »). */
+  piece: string
+  /** Élément de l'état des lieux concerné. */
+  elementId?: string
+  /** Ouvrage de la bibliothèque de prix (absent pour une ligne libre). */
+  ouvrageId?: string
+  designation: string
+  /** Constat qui justifie la ligne (ex. « EU → ME · Rayures »). */
+  motif?: string
+  quantite: number
+  unite: string
+  /** Prix unitaire HT (€), modifiable. */
+  prixHT: number
+  tva: number
+  /** Part imputable au locataire (%) après vétusté. */
+  partLocataire: number
+  /** Comptée dans le total (une suggestion peut être décochée). */
+  inclus: boolean
+  origine: 'proposition' | 'manuel'
+  /** Quantité estimée (surface type), à ajuster. */
+  quantiteEstimee?: boolean
+  note?: string
+}
+
+/**
+ * Chiffrage d'un état des lieux de sortie. Rangé À PART de l'état des lieux :
+ * il reste modifiable après la signature (négociation avec le locataire).
+ */
+export interface Chiffrage {
+  edlId: string
+  creeLe: string
+  modifieLe: string
+  lignes: LigneChiffrage[]
+  /** Montant final convenu (TTC), s'il diffère du total calculé (négociation). */
+  montantNegocie?: number
+  motifNegociation?: string
+  statut: 'proposition' | 'valide'
+  valideLe?: string
+}

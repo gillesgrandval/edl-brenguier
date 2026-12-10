@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Annulation, Bien, Edl, EntreeJournal, Entite, Meta, Photo, SignatureImage } from './types'
+import type { Annulation, Bien, Chiffrage, Edl, EntreeJournal, Entite, Meta, Photo, SignatureImage } from './types'
 
 /**
  * Base de données interne à la tablette (IndexedDB).
@@ -17,6 +17,7 @@ export const db = new Dexie('edl-brenguier') as Dexie & {
   biens: EntityTable<Bien, 'id'>
   journal: EntityTable<EntreeJournal, 'id'>
   annulations: EntityTable<Annulation, 'edlId'>
+  chiffrages: EntityTable<Chiffrage, 'edlId'>
 }
 
 db.version(1).stores({
@@ -41,6 +42,11 @@ db.version(3).stores({
 db.version(4).stores({
   journal: 'id, le, edlId, action',
   annulations: 'edlId',
+})
+
+// Version 5 : chiffrage de la remise en état des sorties (modifiable après signature).
+db.version(5).stores({
+  chiffrages: 'edlId',
 })
 
 /** Demande à Android de ne jamais effacer automatiquement les données. */

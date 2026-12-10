@@ -128,6 +128,29 @@ Bouton **corbeille** à droite de chaque état des lieux dans la liste, ou en ba
 
 La vétusté suit la grille des Paramètres. Les montants sont des estimations, sous réserve de devis ou de factures.
 
+## Chiffrage de la remise en état (sortie)
+
+Dès qu'une sortie est comparée à une entrée (entrée signée dans l'application, ou état des lieux précédent repris d'un ancien PDF), son tableau de bord propose **« Chiffrage de la remise en état »**.
+
+1. À la première ouverture, l'application fait une **proposition automatique** : seul ce qui a changé depuis l'entrée est chiffré.
+   - États dégradés jusqu'à au moins « état d'usage ». Le passage de « neuf » à « bon état » est de l'usure normale : jamais chiffré.
+   - Trous de chevilles supplémentaires.
+   - Éléments « à nettoyer » à la sortie.
+   - Clés manquantes.
+
+   Une sortie identique à l'entrée donne **0 €**.
+2. Chaque ligne indique l'ouvrage, son motif (« BE → EU · Taches »), la quantité, le prix unitaire HT, la **part du locataire** après vétusté et la TVA. **Tout est modifiable** :
+   - **Surfaces** : estimées d'après la pièce et signalées en orange, à ajuster.
+   - **Ouvrages « sur devis »** : prix à 0 €, à compléter.
+   - **Lignes** : on peut en décocher, en retirer, ou en ajouter depuis la bibliothèque de prix ou en ligne libre.
+3. L'**entretien annuel de la climatisation** est proposé décoché : cochez-le si le locataire ne fournit pas l'attestation d'entretien.
+4. **Négociation** : saisissez le montant convenu TTC et le motif. Le document indique alors le montant convenu et le montant calculé.
+5. **Valider le chiffrage**, puis **Fabriquer le document**. C'est un PDF de synthèse : bien, locataire sortant, dates et durée d'occupation, montant, détail par pièce, totaux HT / TVA / TTC.
+
+Le chiffrage reste modifiable **après la signature** de l'état des lieux (négociation). Il est compris dans les sauvegardes.
+
+Les prix de la bibliothèque viennent des préconisations de retenue Opéra Groupe (2025). Des repères de prix du marché sont affichés pour comparaison.
+
 ## Visite commune : sortie et nouvelle entrée le même jour
 
 Quand le locataire sortant et le nouveau locataire sont présents ensemble, une seule visite suffit.

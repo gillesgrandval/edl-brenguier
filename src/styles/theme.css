@@ -886,3 +886,19 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .pastille-a-confirmer { background: var(--accent-clair); color: var(--accent-texte); border-color: var(--accent); }
 .confirmer-reference { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px; margin-bottom: 12px; border: 1px solid var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--accent-clair) 40%, transparent); }
 .confirmer-reference p { flex: 1; min-width: 200px; margin: 0; }
+
+/* --- Chiffrage de la remise en état --- */
+.chiffrage-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px 18px; margin-bottom: 12px; border-left: 4px solid var(--accent); }
+.chiffrage-total > div { display: flex; flex-direction: column; gap: 2px; }
+.chiffrage-total strong { font-size: 28px; color: var(--principal); }
+.ligne-chiffrage { padding: 12px 14px; margin-bottom: 10px; }
+.ligne-chiffrage-exclue { opacity: .55; }
+.ligne-chiffrage-haut { display: flex; align-items: flex-start; gap: 10px; }
+.ligne-chiffrage-haut > input[type=checkbox] { width: 22px; height: 22px; margin-top: 10px; flex: none; }
+.saisie-designation { font-weight: 700; }
+.ligne-chiffrage-motif { font-size: 13px; margin-top: 4px; }
+.ligne-chiffrage-montant { white-space: nowrap; margin-top: 10px; }
+.ligne-chiffrage-champs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+@media (max-width: 640px) { .ligne-chiffrage-champs { grid-template-columns: 1fr 1fr; } }
+.saisie-alerte { border-color: var(--accent); background: color-mix(in srgb, var(--accent-clair) 35%, transparent); }
+.liste-ouvrages { max-height: 46vh; overflow: auto; margin-top: 12px; }

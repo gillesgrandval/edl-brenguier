@@ -27,6 +27,12 @@ Ce que l'application ne fait pas, ou fait avec des réserves. À connaître avan
 - L'analyse de la dictée reconnaît des phrases simples ; tout ce qui n'est pas compris est conservé en commentaire de la pièce.
 - **La lecture automatique des index** fonctionne bien sur les écrans numériques nets et les compteurs à rouleaux propres. Elle est peu fiable sur les compteurs anciens, rayés ou photographiés de biais : tracer un cadre autour des chiffres, ou saisir l'index. Le chiffre proposé doit **toujours être vérifié**.
 
+## Chiffrage
+
+- La proposition de chiffrage est une **aide** : elle doit être relue. Les surfaces sont estimées d'après le type de pièce (pas de métré), et certains ouvrages restent « sur devis ».
+- Les prix viennent des préconisations Opéra Groupe 2025 ; les repères de marché sont des fourchettes publiques, non contractuelles.
+- La part du locataire suit la grille de vétusté des Paramètres. Tant qu'elle n'est pas validée par le Groupe, elle est indicative ; Opéra Groupe applique sa propre grille (par exemple 71 % après 2 ans et 8 mois pour une peinture).
+
 ## Vétusté
 
 - La **grille de vétusté** fournie est **indicative**. Elle doit être validée par le Groupe Brenguier (Paramètres), et idéalement annexée aux baux. Les montants calculés sont des estimations, sous réserve de devis ou de factures ; ce n'est pas un conseil juridique.
